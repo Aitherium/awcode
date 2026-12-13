@@ -1,0 +1,14 @@
+[package]
+name = "aither"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Pure-Rust AitherOS Router, Sovereign Fusion, persistent :10001/chat, and Six Pillars client for Aither Code."
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -76,6 +76,22 @@ jobs:
           tar xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/cargo-deny-0.22.3-x86_64-unknown-linux-musl/cargo-deny" --manifest-path native/Cargo.toml --locked check advisories
 
+  # Fast pure-Rust Aither integration crate check (no GPUI/WebKit needed, <60s).
+  aither-crate:
+    name: Aither crate tests & clippy (linux x64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          components: clippy
+      - working-directory: native
+        run: |
+          cargo test -p aither
+          cargo clippy -p aither --all-targets -- -D warnings
+
   # clippy::undocumented_unsafe_blocks and the leftover lints of native/Cargo.toml, every rustc warning denied.
   # Runs with upstream-mode=source (no pnpm/node_modules/build-exthost) and its own warm Rust cache.
   safety-linux:

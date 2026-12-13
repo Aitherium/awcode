@@ -2,23 +2,35 @@
   <img src="port/assets/icon.png" alt="" width="128" height="128">
 </p>
 
-<h1 align="center">RSCode</h1>
+<h1 align="center">Aither Code</h1>
 
 <p align="center">
-  Visual Studio Code, rebuilt in Rust
+  Native Rust GPUI IDE for AitherOS, awnix &amp; UprizeOS — built on <a href="https://github.com/rokartur/rscode">RSCode</a> (VS Code 1.150.0)
 </p>
 
 <p align="center">
-  <a href="https://github.com/rokartur/rscode/releases/latest"><b>Download</b></a>
+  <a href="https://github.com/Aitherium/aither-code/releases"><b>Releases</b></a>
+  &nbsp;·&nbsp;
+  <a href="#aither-integration">Aither Integration</a>
   &nbsp;·&nbsp;
   <a href="#benchmark">Benchmark</a>
   &nbsp;·&nbsp;
-  <a href="#coverage">Coverage</a>
-  &nbsp;·&nbsp;
-  <a href="#translation">Translation</a>
-  &nbsp;·&nbsp;
   <a href="#build">Build</a>
 </p>
+
+## Aither Integration
+
+**Aither Code** keeps a surgical diff over upstream RSCode so upstream rebases stay cheap:
+
+- **Branding Overlay (`port/product.json`):** `aither-code` binary, `aither-code://` protocol (deep-linked from [UprizeOS](https://github.com/Aitherium/uprizeos)), `~/.aither-code` data dir.
+- **Pure-Rust Core Crate (`native/crates/aither`, `#![forbid(unsafe_code)]`):**
+  - **Aither Router (`:8150`):** `aitherzeal-35b` default, interactive priority headers (`X-Priority: critical`), inline FIM, and per-model-family sampling guards.
+  - **Aither Copilot Fusion (`preset="sovereign"`):** `$0` local multi-tier runs (RTX 5090 + DGX Spark + Ignis verifier) with `awgit` lease preflight.
+  - **Persistent `:10001/chat` (`awsh-agent`):** shared session/memory parity with `awcopilot` + typed **Six Pillars** (`P1–P6`) cognitive stream.
+- **Native GPUI Aitherium Obsidian Sidebar (`native/crates/app/src/workbench/aither_sidebar.rs`):** zero WebView dependency — renders natively on `awnix` (Hyprland/Wayland), Windows, and macOS.
+- **Built-in Extension (`port/extensions/aither-codegraph`):** `CodeGraph` symbol intelligence, `awgit` lease status & safe commits, and `aw*` tool-pack commands.
+
+---
 
 ![RSCode with the VS Code source open, dark theme](port/assets/screenshot.png)
 

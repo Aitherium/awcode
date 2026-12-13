@@ -1,0 +1,39 @@
+{
+	"name": "aither-codegraph",
+	"displayName": "Aither CodeGraph & awgit",
+	"description": "CodeGraph symbol intelligence, awgit concurrent-worktree lease decorations, and aw* tool-pack commands for Aither Code.",
+	"version": "0.1.0",
+	"publisher": "aitherium",
+	"license": "Apache-2.0",
+	"engines": {
+		"vscode": "^1.148.0"
+	},
+	"categories": [
+		"Other",
+		"SCM Providers"
+	],
+	"main": "./extension.js",
+	"activationEvents": [
+		"onStartupFinished"
+	],
+	"contributes": {
+		"commands": [
+			{
+				"command": "aither.codegraph.lookupSymbol",
+				"title": "Aither: CodeGraph Symbol Lookup"
+			},
+			{
+				"command": "aither.awgit.leaseStatus",
+				"title": "Aither: Check awgit Worktree Leases"
+			},
+			{
+				"command": "aither.awgit.safeCommit",
+				"title": "Aither: Safe awgit blob-commit Active File"
+			},
+			{
+				"command": "aither.packs.uprizeHealth",
+				"title": "Aither: Check UprizeOS / OccupySaaS Health"
+			}
+		]
+	}
+}

@@ -7,6 +7,7 @@ pub mod accessible_view;
 pub mod new_file;
 mod action_bar;
 mod actions;
+mod aither_sidebar;
 mod part_navigation;
 mod activity_bar_menu;
 mod breakpoint_widget;
@@ -356,6 +357,7 @@ pub struct Workbench {
     pub settings: Arc<Mutex<Settings>>,
     pub(crate) host: HostSync,
     pub commands: Commands,
+    pub(super) aither: aither_sidebar::AitherSidebarState,
     /// MainThreadCommands `_commandRegistrations`: the host's registration of each id it registered.
     pub(crate) extension_commands: HashMap<String, crate::commands::Registration>,
     /// Extension tests run: dialogs answer their default without showing (abstractFileDialogService.ts skipDialogs).
@@ -829,6 +831,7 @@ impl Workbench {
             settings,
             host,
             commands: Commands::default(),
+            aither: aither_sidebar::AitherSidebarState::default(),
             extension_commands: HashMap::new(),
             skip_dialogs: false,
             stores: exthost::stores::Stores::default(),
@@ -1093,6 +1096,7 @@ impl Workbench {
         workbench.register_quick_input_commands();
         workbench.register_quick_access_commands();
         workbench.register_theme_commands();
+        workbench.register_aither_commands();
         workbench.register_editor_status_commands();
         workbench.register_status_bar_focus_commands();
         workbench.register_title_bar_actions();
