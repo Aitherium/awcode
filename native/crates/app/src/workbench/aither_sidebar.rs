@@ -10,8 +10,8 @@ use aither::{
     SixPillarsState,
 };
 use gpui::{
-    AnyElement, Context, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement,
-    Styled, Window, div, px, rgb, rgba,
+    AnyElement, AppContext, Context, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, Window, div, px, rgb, rgba,
 };
 
 use super::Workbench;
