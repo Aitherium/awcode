@@ -1,6 +1,8 @@
-name: Linux
+name: awcode Linux
 
-# Builds the Linux x64 and arm64 packages (port/tools/package-linux) as README.md "Build" does on macOS, and uploads them.
+# Builds the awcode Linux x64 and arm64 packages (port/tools/package-linux) and uploads them.
+# Uses only first-party actions (actions/checkout@v4, actions/upload-artifact@v4) + inline toolchain installs
+# so Aitherium org `allowed_actions: selected` passes cleanly.
 # Run by hand only; publishing a release stays a manual step (port/notes.md "Update feed").
 on:
   workflow_dispatch:
@@ -15,7 +17,7 @@ permissions:
 
 jobs:
   linux:
-    name: linux-${{ matrix.arch }}
+    name: awcode-linux-${{ matrix.arch }}
     # The binary needs the glibc it was linked with: ubuntu-latest (26.04) asks for GLIBC_2.43, which Debian 13 and
     # Ubuntu 24.04 lack; 24.04's 2.39 matches port/tools/linux/Dockerfile.
     strategy:
@@ -24,35 +26,59 @@ jobs:
         include:
           - arch: x64
             runner: ubuntu-24.04
+            node_sha256: e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17
+            bun_arch: x64
+            bun_sha256: 94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb
             zig: x86_64
             zig_sha256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
           # The Studio's Linux container (11 GB) runs out of memory in the fat LTO link.
           - arch: arm64
             runner: ubuntu-24.04-arm
+            node_sha256: 1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31
+            bun_arch: aarch64
+            bun_sha256: 18656a3bf0ea5641f5796ae4213b75255579a70a0fded2f337933785568cdf84
             zig: aarch64
             zig_sha256: a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v4
       - name: System packages
         # port/tools/linux/Dockerfile's list, with libkrb5-dev and libxkbfile-dev for VS Code's native modules;
-        # squashfs-tools for the AppImage.
+        # squashfs-tools for the AppImage; unzip for Bun archive extraction.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends pkg-config clang \
             libasound2-dev libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-x11-dev \
-            libssl-dev libzstd-dev libdbus-1-dev libwebkit2gtk-4.1-dev libsecret-1-dev libkrb5-dev libxkbfile-dev file squashfs-tools
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: 1.4.5
-      # Pinned by SHA, the action no longer reads the toolchain from its ref.
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          toolchain: stable
+            libssl-dev libzstd-dev libdbus-1-dev libwebkit2gtk-4.1-dev libsecret-1-dev libkrb5-dev libxkbfile-dev file squashfs-tools unzip
+      - name: Node 24
+        run: |
+          node_ver=v24.24.0
+          node_pkg="node-${node_ver}-linux-${{ matrix.arch }}"
+          curl -fsSL -o "$RUNNER_TEMP/${node_pkg}.tar.xz" "https://nodejs.org/dist/${node_ver}/${node_pkg}.tar.xz"
+          echo "${{ matrix.node_sha256 }}  $RUNNER_TEMP/${node_pkg}.tar.xz" | sha256sum -c -
+          tar xJf "$RUNNER_TEMP/${node_pkg}.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/${node_pkg}/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/${node_pkg}/bin/node" -v
+      - name: Bun 1.4.5
+        run: |
+          bun_pkg="bun-linux-${{ matrix.bun_arch }}"
+          curl -fsSL -o "$RUNNER_TEMP/${bun_pkg}.zip" "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/${bun_pkg}.zip"
+          echo "${{ matrix.bun_sha256 }}  $RUNNER_TEMP/${bun_pkg}.zip" | sha256sum -c -
+          unzip -qo "$RUNNER_TEMP/${bun_pkg}.zip" -d "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/${bun_pkg}/bun"
+          echo "$RUNNER_TEMP/${bun_pkg}" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/${bun_pkg}/bun" --version
+      - name: Rust toolchain
+        run: |
+          if ! command -v rustup >/dev/null 2>&1; then
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            export PATH="$HOME/.cargo/bin:$PATH"
+          fi
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+          (cd native && rustc --version && cargo --version)
       - name: Zig 0.17.1
         # Builds libghostty-vt (libghostty-vt-sys's build.rs).
         run: |
@@ -87,9 +113,9 @@ jobs:
       - run: port/tools/package-linux
         env:
           PRERELEASE: ${{ inputs.prerelease && '1' || '' }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@v4
         with:
-          name: linux-${{ matrix.arch }}
+          name: awcode-linux-${{ matrix.arch }}
           path: |
             native/target/RSCode-*-linux-${{ matrix.arch }}.tar.gz
             native/target/RSCode-*-linux-${{ matrix.arch }}.AppImage
