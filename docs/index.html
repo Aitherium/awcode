@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>awcode — Native Rust GPUI IDE for AitherOS, awnix &amp; UprizeOS</title>
+<meta name="description" content="Apache-2.0 native Rust GPUI IDE built on RSCode (VS Code 1.150.0) with awrouter (:8150), Sovereign Fusion ($0 local), persistent awcopilot (:10001/chat), and CodeGraph + awgit integration.">
+<meta property="og:title" content="awcode — Native Rust GPUI IDE for AitherOS, awnix &amp; UprizeOS">
+<meta property="og:description" content="Apache-2.0 native Rust GPUI IDE built on RSCode (VS Code 1.150.0) with awrouter, Sovereign Fusion ($0 local), persistent awcopilot sessions, and CodeGraph + awgit.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://aitherium.github.io/awcode/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="awcode — Native Rust GPUI IDE for AitherOS, awnix &amp; UprizeOS">
+<meta name="twitter:description" content="Native Rust GPUI IDE wired to awrouter (:8150), Sovereign Fusion ($0 local), persistent awcopilot (:10001/chat), and CodeGraph + awgit.">
+<meta name="theme-color" content="#07080B">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpolygon points='256,110 390,350 122,350' fill='none' stroke='%235EC9CC' stroke-width='30' stroke-linejoin='round'/%3E%3Ccircle cx='256' cy='262' r='50' fill='%235EC9CC'/%3E%3Ccircle cx='256' cy='262' r='24' fill='%2307080B'/%3E%3C/svg%3E">
+<style>
+:root{
+  --fk-bg:#07080B;
+  --fk-card:#0C0E13;
+  --fk-ink:#EDEFF5;
+  --fk-dim:rgba(237,239,245,.58);
+  --fk-faint:rgba(237,239,245,.36);
+  --fk-hairline:rgba(255,255,255,.08);
+  --fk-raise:#0C0E13;
+  --fk-accent:#5EC9CC;
+  --fk-accent-glow:rgba(94,201,204,.35);
+  --fk-accent-wash:rgba(94,201,204,.08);
+  --fk-sans:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --fk-mono:'JetBrains Mono',ui-monospace,'SF Mono','Cascadia Mono',Menlo,Consolas,'Liberation Mono',monospace;
+  --fk-radius:12px;
+  --fk-radius-sm:8px;
+  --fk-ease:cubic-bezier(.2,.8,.2,1);
+  --fk-menubar-h:44px;
+  --fk-maxw:1180px;
+  --fk-dock-h:52px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;color-scheme:dark;background:var(--fk-bg)}
+body{margin:0;background:var(--fk-bg);color:var(--fk-ink);font:400 15px/1.65 var(--fk-sans);
+  letter-spacing:-.006em;-webkit-font-smoothing:antialiased;padding-bottom:calc(var(--fk-dock-h) + 24px)}
+::selection{background:rgba(94,201,204,.28);color:var(--fk-ink)}
+a{color:var(--fk-ink);text-decoration-color:var(--fk-faint);text-underline-offset:3px}
+a:hover{color:var(--fk-accent)}
+:focus-visible{outline:1px solid var(--fk-accent);outline-offset:2px;border-radius:4px}
+img,svg{max-width:100%}
+code,pre,kbd,samp{font-family:var(--fk-mono)}
+.fk-mark{width:18px;height:18px;color:var(--fk-accent);flex:none;display:block}
+.fk-caps{font:500 11px/1.4 var(--fk-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--fk-dim)}
+.fk-skip{position:absolute;left:-9999px}
+.fk-skip:focus{left:12px;top:8px;z-index:60;background:var(--fk-bg);padding:6px 10px}
+
+/* menubar */
+.fk-menubar{position:sticky;top:0;z-index:40;height:var(--fk-menubar-h);display:flex;align-items:center;
+  gap:18px;padding:0 20px;background:var(--fk-bg);border-bottom:1px solid var(--fk-hairline)}
+.fk-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--fk-ink);min-width:0}
+.fk-app{font:600 14px/1 var(--fk-mono);letter-spacing:-.01em;white-space:nowrap}
+.fk-sp{flex:1}
+.fk-links{display:flex;gap:18px}
+.fk-links a{font:400 13px/1 var(--fk-sans);color:var(--fk-dim);text-decoration:none;white-space:nowrap}
+.fk-links a:hover{color:var(--fk-ink)}
+.fk-k{display:inline-flex;align-items:center;gap:6px;font:400 12px/1 var(--fk-mono);color:var(--fk-dim);
+  text-decoration:none;background:none;border:0;padding:4px;cursor:pointer}
+.fk-k svg{width:14px;height:14px}
+.fk-live{display:inline-flex;align-items:center;gap:7px;font:400 12px/1 var(--fk-mono);color:var(--fk-dim)}
+.fk-dot{width:6px;height:6px;border-radius:50%;background:var(--fk-accent);box-shadow:0 0 8px var(--fk-accent-glow)}
+.fk-clock{font:500 12px/1 var(--fk-mono);color:var(--fk-ink);letter-spacing:.02em;min-width:9ch}
+.fk-clock:empty{display:none}
+.fk-ignite{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 14px;border-radius:999px;
+  background:var(--fk-accent);color:var(--fk-bg);font:500 13px/1 var(--fk-mono);text-transform:lowercase;text-decoration:none;white-space:nowrap}
+.fk-ignite:hover{color:var(--fk-bg);box-shadow:0 0 0 3px var(--fk-accent-wash)}
+
+/* window frame */
+.fk-window{max-width:var(--fk-maxw);margin:20px auto 0;border:1px solid var(--fk-hairline);
+  border-radius:var(--fk-radius);background:var(--fk-bg);overflow:hidden}
+.fk-titlebar{position:relative;height:40px;display:flex;align-items:center;justify-content:center;
+  padding:0 44px;border-bottom:1px solid var(--fk-hairline);background:var(--fk-card)}
+.fk-titlebar::before{content:"";position:absolute;left:16px;top:50%;width:11px;height:11px;margin-top:-6px;
+  border:1px solid var(--fk-faint);border-radius:50%}
+.fk-title{font:400 12px/1 var(--fk-mono);color:var(--fk-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fk-title b{color:var(--fk-ink);font-weight:500}
+.fk-body{padding:8px 0 calc(var(--fk-dock-h) + 24px)}
+
+/* content */
+.wrap{max-width:1040px;margin:0 auto;padding:0 40px}
+header.wrap,section.wrap{padding:36px 40px}
+header.wrap{padding-top:48px;border-bottom:1px solid var(--fk-hairline)}
+section.wrap{border-bottom:1px solid var(--fk-hairline)}
+section.wrap:last-child{border-bottom:0}
+h1{font:300 clamp(2.2rem,5vw,3.4rem)/1.08 var(--fk-mono);letter-spacing:-.03em;margin:0 0 16px;color:var(--fk-ink)}
+h2{font:400 clamp(1.35rem,2.4vw,1.8rem)/1.2 var(--fk-sans);letter-spacing:-.02em;margin:0 0 12px;color:var(--fk-ink)}
+h3{font:500 15px/1.35 var(--fk-sans);letter-spacing:-.01em;margin:0 0 6px;color:var(--fk-ink)}
+h3.m,.m{font-family:var(--fk-mono);letter-spacing:0}
+p{margin:0 0 14px}
+.lede{font:300 clamp(1.05rem,1.8vw,1.22rem)/1.6 var(--fk-sans);color:var(--fk-dim);max-width:68ch;margin:0 0 22px}
+.sub{color:var(--fk-dim);max-width:72ch;margin:0 0 20px}
+.pill{display:inline-flex;align-items:center;gap:10px;margin:0 0 18px;font:500 11px/1.4 var(--fk-mono);
+  letter-spacing:.16em;text-transform:uppercase;color:var(--fk-accent)}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 18px;border-radius:999px;
+  font:500 13.5px/1 var(--fk-sans);text-decoration:none;border:1px solid var(--fk-hairline);color:var(--fk-ink);background:var(--fk-card)}
+.btn:hover{border-color:var(--fk-accent);color:var(--fk-accent)}
+.btn-p{background:var(--fk-accent);border-color:var(--fk-accent);color:var(--fk-bg)}
+.btn-p:hover{color:var(--fk-bg);box-shadow:0 0 0 3px var(--fk-accent-wash)}
+code{font-size:.87em;color:var(--fk-ink);background:var(--fk-card);border:1px solid var(--fk-hairline);border-radius:5px;padding:.08em .38em}
+pre{margin:0 0 16px;padding:15px 18px;border:1px solid var(--fk-hairline);border-radius:var(--fk-radius-sm);
+  background:var(--fk-card);overflow-x:auto;font:400 13px/1.65 var(--fk-mono);color:var(--fk-ink)}
+pre code{background:none;border:0;padding:0;font-size:inherit}
+.grid{display:grid;gap:0;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));border-top:1px solid var(--fk-hairline);
+  border-left:1px solid var(--fk-hairline);margin:0 0 12px}
+.card{padding:20px 22px;border-right:1px solid var(--fk-hairline);border-bottom:1px solid var(--fk-hairline);background:var(--fk-card)}
+.card .l{display:block;margin:0 0 8px;font:500 11px/1.4 var(--fk-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--fk-accent)}
+.card p{color:var(--fk-dim);font-size:14px;margin:0 0 10px}
+.card p:last-child{margin-bottom:0}
+.note{margin:16px 0 0;padding:12px 16px;border-left:2px solid var(--fk-accent);background:var(--fk-card);color:var(--fk-dim);font-size:14px}
+table{border-collapse:collapse;width:100%;margin:0 0 18px;font-size:14px;display:block;overflow-x:auto}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--fk-hairline);vertical-align:top}
+th{font:500 11px/1.4 var(--fk-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--fk-dim);background:var(--fk-card)}
+.pillars{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));border-top:1px solid var(--fk-hairline);
+  border-left:1px solid var(--fk-hairline);margin:14px 0 6px}
+.pillar{padding:14px 16px;border-right:1px solid var(--fk-hairline);border-bottom:1px solid var(--fk-hairline);background:var(--fk-card)}
+.pillar .k{display:block;font:500 11px/1.4 var(--fk-mono);letter-spacing:.14em;color:var(--fk-accent);margin-bottom:4px}
+.pillar .v{display:block;font:500 14px/1.3 var(--fk-sans);color:var(--fk-ink)}
+.pillar .d{display:block;font:400 12.5px/1.45 var(--fk-sans);color:var(--fk-dim);margin-top:4px}
+.members a{display:inline-block;margin:0 8px 8px 0;padding:5px 12px;border:1px solid var(--fk-hairline);border-radius:999px;
+  font:400 12.5px/1.4 var(--fk-mono);text-decoration:none;color:var(--fk-dim);background:var(--fk-card)}
+.members a:hover{color:var(--fk-accent);border-color:var(--fk-accent)}
+.why{color:var(--fk-dim);font-size:13.5px;margin:8px 0 0}
+
+/* About this OS footer */
+.fk-about{max-width:var(--fk-maxw);margin:20px auto 0;padding:28px 32px 30px;border:1px solid var(--fk-hairline);
+  border-radius:var(--fk-radius);background:var(--fk-card)}
+.fk-about-hd{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.fk-about-hd .fk-mark{width:26px;height:26px}
+.fk-about-hd h2{margin:0;font:500 11px/1.4 var(--fk-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--fk-dim)}
+.fk-element{display:inline-grid;grid-template-rows:auto 1fr auto;width:84px;height:92px;margin:0 0 16px;padding:8px 10px;
+  border:1px solid var(--fk-accent);border-radius:var(--fk-radius-sm);box-shadow:0 0 24px var(--fk-accent-wash)}
+.fk-el-no{font:400 11px/1 var(--fk-mono);color:var(--fk-dim)}
+.fk-el-sy{font:200 38px/1 var(--fk-sans);color:var(--fk-accent);align-self:center;letter-spacing:-.02em}
+.fk-el-nm{font:400 9px/1 var(--fk-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--fk-dim)}
+.fk-brandlines{display:flex;flex-wrap:wrap;gap:6px 28px;margin:0 0 22px;font:300 clamp(1.05rem,2vw,1.25rem)/1.4 var(--fk-sans);color:var(--fk-ink)}
+.fk-brandlines span+span{color:var(--fk-dim)}
+.fk-family{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));margin:0;border-top:1px solid var(--fk-hairline)}
+.fk-family a{display:block;padding:14px 16px 14px 0;border-bottom:1px solid var(--fk-hairline);text-decoration:none}
+.fk-family .n{display:block;font:500 15px/1.3 var(--fk-sans);color:var(--fk-ink)}
+.fk-family .n.m{font:500 14px/1.3 var(--fk-mono)}
+.fk-family .r{display:block;font:400 12px/1.5 var(--fk-mono);color:var(--fk-dim);margin-top:2px}
+.fk-family a:hover .n{color:var(--fk-accent)}
+.fk-colophon{margin:18px 0 0;font:400 12px/1.6 var(--fk-mono);color:var(--fk-faint)}
+.fk-colophon a{color:var(--fk-dim)}
+
+/* dock */
+.fk-dock{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;justify-content:center;gap:2px;
+  min-height:var(--fk-dock-h);align-items:center;padding:6px 12px calc(6px + env(safe-area-inset-bottom));
+  background:var(--fk-bg);border-top:1px solid var(--fk-hairline);overflow-x:auto;scrollbar-width:none}
+.fk-dock::-webkit-scrollbar{display:none}
+.fk-dock a{position:relative;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:9px;
+  font:400 12px/1 var(--fk-mono);color:var(--fk-dim);text-decoration:none;white-space:nowrap}
+.fk-dock a:hover{color:var(--fk-ink);background:var(--fk-card)}
+.fk-dock a[aria-current]{color:var(--fk-ink)}
+.fk-dock a[aria-current]::after{content:"";position:absolute;left:50%;bottom:2px;width:3px;height:3px;
+  margin-left:-1.5px;border-radius:50%;background:var(--fk-accent)}
+.fk-dock .fk-mark{width:15px;height:15px}
+.fk-dock .fk-sep{width:1px;height:20px;margin:0 4px;background:var(--fk-hairline);flex:none}
+
+/* spotlight */
+.fk-spot{position:fixed;inset:0;z-index:60;display:none;align-items:flex-start;justify-content:center;
+  padding:12vh 16px 16px;background:rgba(7,8,11,.88)}
+.fk-spot.open{display:flex}
+.fk-spot-box{width:100%;max-width:620px;background:var(--fk-card);border:1px solid var(--fk-hairline);
+  border-radius:var(--fk-radius);box-shadow:0 0 0 1px var(--fk-accent-wash),0 24px 80px rgba(0,0,0,.6);overflow:hidden}
+.fk-spot-in{display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--fk-hairline)}
+.fk-spot-in input{flex:1;height:52px;background:none;border:0;outline:0;color:var(--fk-ink);font:400 15px/1 var(--fk-mono)}
+.fk-spot-in input::placeholder{color:var(--fk-faint)}
+.fk-spot ul{list-style:none;margin:0;padding:6px;max-height:52vh;overflow-y:auto}
+.fk-spot li a{display:flex;align-items:baseline;gap:12px;padding:10px 12px;border-radius:var(--fk-radius-sm);
+  text-decoration:none;color:var(--fk-ink)}
+.fk-spot li a .k{margin-left:auto;font:400 11px/1 var(--fk-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--fk-faint)}
+.fk-spot li a .d{font:400 12px/1.4 var(--fk-mono);color:var(--fk-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fk-spot li[aria-selected="true"] a{background:var(--fk-accent-wash)}
+.fk-spot li[aria-selected="true"] a .t{color:var(--fk-accent)}
+.fk-spot .fk-none{padding:18px;font:400 12px/1 var(--fk-mono);color:var(--fk-faint)}
+
+@media (max-width:760px){
+  .fk-menubar{gap:12px;padding:0 14px}
+  .fk-links,.fk-clock,.fk-live span,.fk-k span{display:none}
+  .fk-window,.fk-about{margin:0;border-left:0;border-right:0;border-radius:0}
+  header.wrap,section.wrap{padding:26px 20px}
+  .grid,.pillars{grid-template-columns:1fr}
+  .fk-dock{justify-content:flex-start;padding-left:8px;padding-right:8px}
+}
+@media (prefers-reduced-motion:no-preference){
+  a,.btn,.fk-dock a,.fk-ignite{transition:color .18s var(--fk-ease),background-color .18s var(--fk-ease),
+    border-color .18s var(--fk-ease),box-shadow .18s var(--fk-ease)}
+}
+</style>
+</head>
+<body>
+<a class="fk-skip" href="#fk-main">Skip to content</a>
+
+<header class="fk-menubar" role="banner">
+  <a class="fk-brand" href="./" aria-label="awcode home">
+    <svg class="fk-mark" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+      <g transform="translate(256 256) scale(0.86) translate(-256 -256)">
+        <polygon points="256,96 400,360 112,360" stroke="currentColor" stroke-width="26" stroke-linejoin="round"/>
+        <circle cx="256" cy="262" r="52" fill="currentColor"/>
+        <circle cx="256" cy="262" r="26" fill="#07080B"/>
+        <circle cx="256" cy="262" r="10" fill="currentColor"/>
+      </g>
+    </svg>
+    <span class="fk-app">awcode</span>
+  </a>
+  <span class="fk-sp"></span>
+  <nav class="fk-links" aria-label="awcode">
+    <a href="#architecture">Architecture</a>
+    <a href="#aither-crate">aither Crate</a>
+    <a href="#protocol">Protocol &amp; Env</a>
+    <a href="#build">Build</a>
+    <a href="https://github.com/Aitherium/awcode">Source</a>
+    <a href="aither-manifest.json">Manifest</a>
+  </nav>
+  <a class="fk-k" href="#fk-about" data-fk-spotlight aria-label="Search (Ctrl K)">
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="7" cy="7" r="5" stroke="currentColor" stroke-width="1.4"/>
+      <path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>
+    <span>⌘K</span>
+  </a>
+  <span class="fk-live"><i class="fk-dot" aria-hidden="true"></i><span>live</span></span>
+  <time class="fk-clock" data-fk-clock></time>
+  <a class="fk-ignite" href="https://aitherium.com/">ignite <span aria-hidden="true">→</span></a>
+</header>
+
+<main class="fk-window" id="fk-main">
+  <div class="fk-titlebar"><span class="fk-title"><b>awcode</b> — native rust gpui ide</span></div>
+  <div class="fk-body">
+
+    <header class="wrap">
+      <span class="pill">runtime · Apache-2.0 · native Rust + GPUI</span>
+      <h1>awcode</h1>
+      <p class="lede">Native Rust GPUI IDE for AitherOS, awnix &amp; UprizeOS — built on <a href="https://github.com/rokartur/rscode">RSCode</a> (VS Code 1.150.0) and wired to <code>awrouter</code>, Sovereign Fusion, persistent <code>awcopilot</code> sessions, and <code>awgraph</code> + <code>awgit</code>.</p>
+      <p class="sub"><strong>The Aither World</strong> is an operating system for agents — a Linux you can hand to one, the runtimes it works in, and the tools it works with. <strong>awcode</strong> installs and runs standalone as a native GPU-accelerated editor with unmodified Open VSX extensions, and connects directly to local AitherOS inference and agent daemons when present.</p>
+      <div class="cta">
+        <a class="btn btn-p" href="#build">Build from source</a>
+        <a class="btn" href="https://github.com/Aitherium/awcode">GitHub Repository</a>
+        <a class="btn" href="https://github.com/Aitherium/awcode/releases">Releases</a>
+        <a class="btn" href="aither-manifest.json">aither-manifest.json</a>
+      </div>
+    </header>
+
+    <section class="wrap" id="architecture">
+      <h2>Architecture</h2>
+      <p class="sub"><code>awcode</code> keeps a surgical overlay on top of upstream RSCode so upstream rebases stay clean while integrating natively with the <code>aw*</code> stack. The workbench, editor, and Aither sidebar are pure Rust rendered via GPUI (zero Electron, zero WebView dependency); VS Code extensions run unmodified in the Bun extension host.</p>
+      <div class="grid">
+        <div class="card">
+          <span class="l">port/product.json</span>
+          <h3>Branding &amp; Protocol Overlay</h3>
+          <p>Ships the <code>awcode</code> binary, <code>awcode://</code> URL protocol (deep-linked from <a href="https://github.com/Aitherium/uprizeos">UprizeOS</a>), <code>~/.awcode</code> data directory, and Open VSX extension gallery with zero Microsoft telemetry.</p>
+        </div>
+        <div class="card">
+          <span class="l">native/crates/aither</span>
+          <h3>Pure-Rust Core Integration Crate</h3>
+          <p>Compiled with <code>#![forbid(unsafe_code)]</code> and zero GPUI dependency so all router, fusion, session, and auth clients run headless and unit-test without a display server.</p>
+        </div>
+        <div class="card">
+          <span class="l">native/crates/app/src/workbench/aither_sidebar.rs</span>
+          <h3>Native GPUI Obsidian Sidebar</h3>
+          <p>Secondary side bar (<code>Part::AuxiliaryBar</code>) rendered natively in Aitherium Obsidian (<code>#07080B</code> / <code>#0C0E13</code>) across <code>awnix</code> (Hyprland/Wayland), Windows, and macOS. All network I/O runs off the UI thread via <code>cx.background_spawn</code>.</p>
+        </div>
+        <div class="card">
+          <span class="l">port/extensions/aither-codegraph</span>
+          <h3>Built-in CodeGraph &amp; awgit Extension</h3>
+          <p>Exposes <code>aither.codegraph.lookupSymbol</code>, <code>aither.awgit.leaseStatus</code>, <code>aither.awgit.safeCommit</code>, and <code>aither.packs.uprizeHealth</code> directly in the VS Code command palette.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap" id="aither-crate">
+      <h2><code>native/crates/aither</code> Modules</h2>
+      <p class="sub">The unified <code>AitherClient::from_env()</code> facade owns three sovereign-first clients backed by file-based credential loading (<code>AuthLoader</code>).</p>
+      <div class="grid">
+        <div class="card">
+          <span class="l">router.rs · :8150</span>
+          <h3 class="m">awrouter &amp; Inline FIM</h3>
+          <p>Connects to <code>AWROUTER_URL</code> (default <code>http://127.0.0.1:8150</code>) with <code>aitherzeal-35b</code> as the default model. Every IDE request sends <code>X-Priority: critical</code>, <code>X-Caller-Priority: 0</code>, and <code>"priority": "interactive"</code>.</p>
+          <p>Inline FIM sets <code>X-Awzeal-Shed: no-think</code> and <code>enable_thinking: false</code> without downgrading the target model. Per-family sampling presets guard temperature and presence penalties (Qwen/Bonsai: <code>0.2 / 1.0</code>; DeepSeek V4: <code>0.7 / 0.0</code>).</p>
+        </div>
+        <div class="card">
+          <span class="l">fusion.rs · :8182</span>
+          <h3 class="m">Sovereign Fusion ($0 Local)</h3>
+          <p><code>FusionPolicy::sovereign()</code> pins <code>preset="sovereign"</code>, <code>allow_cloud_egress: false</code>, and <code>max_task_usd: 0.0</code>. <code>validate_sovereign()</code> rejects any paid cloud configuration before a network request is issued.</p>
+          <p>Surfaces multi-tier local execution outcomes: <code>Local5090</code>, <code>DgxSparkArchitect</code>, and <code>IgnisVerifier</code> via <code>POST /api/v1/fusion/run</code>.</p>
+        </div>
+        <div class="card">
+          <span class="l">session.rs · :10001/chat</span>
+          <h3 class="m">Persistent awcopilot Session</h3>
+          <p>Routes interactive turns to <code>AWCOPILOT_URL</code> (default <code>http://127.0.0.1:10001/chat</code>) so conversation history, workspace context, and tool state stay shared across <code>awcode</code>, browser <code>awcopilot</code>, and <code>awnix-fairy-voice</code>.</p>
+        </div>
+        <div class="card">
+          <span class="l">auth.rs · ~/.aither/auth.json</span>
+          <h3 class="m">Zero-Secret Auth Loader</h3>
+          <p>Loads RFC 8628 device-flow tokens from <code>~/.aither/auth.json</code> and local daemon tokens from <code>~/.aither/local-token</code> or <code>X_AITHER_LOCAL_TOKEN</code>. Custom <code>Debug</code> formatting redacts all tokens before logging.</p>
+        </div>
+      </div>
+
+      <h3 style="margin-top:24px">Typed Six Pillars Telemetry Stream (<code>P1–P6</code>)</h3>
+      <p class="sub"><code>SixPillarsState::ingest_sse_line()</code> parses live SSE events emitted by <code>:10001/chat</code> so the native GPUI sidebar renders reasoning state alongside active model and effort level.</p>
+      <div class="pillars">
+        <div class="pillar"><span class="k">P1</span><span class="v">Intent</span><span class="d">Task classification &amp; effort level</span></div>
+        <div class="pillar"><span class="k">P2</span><span class="v">Context</span><span class="d">Workspace &amp; CodeGraph retrieval</span></div>
+        <div class="pillar"><span class="k">P3</span><span class="v">Plan</span><span class="d">Edit &amp; verification rollout plan</span></div>
+        <div class="pillar"><span class="k">P4</span><span class="v">Fleet</span><span class="d">Local router &amp; agent orchestration</span></div>
+        <div class="pillar"><span class="k">P5</span><span class="v">Create</span><span class="d">Patch synthesis &amp; execution</span></div>
+        <div class="pillar"><span class="k">P6</span><span class="v">Learn</span><span class="d">Post-run crystallization &amp; checks</span></div>
+      </div>
+    </section>
+
+    <section class="wrap" id="protocol">
+      <h2><code>awcode://</code> Protocol &amp; Environment</h2>
+      <p class="sub">Registering <code>awcode</code> on Linux (<code>com.aitherium.awcode</code>), macOS (<code>com.aitherium.awcode</code>), or Windows binds the <code>awcode://</code> URI handler for direct file and workspace deep-links from UprizeOS and browser surfaces.</p>
+      <table>
+        <thead>
+          <tr><th>Setting / Env Var</th><th>Default</th><th>Purpose</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>awcode://</code></td><td><code>urlProtocol: "awcode"</code></td><td>Deep-link workspaces, files, and extension URIs directly into the native editor.</td></tr>
+          <tr><td><code>AWROUTER_URL</code></td><td><code>http://127.0.0.1:8150</code></td><td>OpenAI-compatible <code>awrouter</code> / MicroScheduler endpoint (falls back to <code>AITHER_ROUTER_URL</code>, <code>OPENAI_BASE_URL</code>).</td></tr>
+          <tr><td><code>AWCODE_MODEL</code></td><td><code>aitherzeal-35b</code></td><td>Default flagship model for interactive completions and inline FIM.</td></tr>
+          <tr><td><code>AWCOPILOT_URL</code></td><td><code>http://127.0.0.1:10001</code></td><td>Persistent <code>awsh-agent</code> <code>/chat</code> endpoint for shared sessions and Six Pillars SSE stream.</td></tr>
+          <tr><td><code>AITHER_FUSION_URL</code></td><td><code>http://127.0.0.1:8182</code></td><td>Local Sovereign Fusion runner endpoint (<code>preset="sovereign"</code>, <code>$0</code> cloud egress).</td></tr>
+          <tr><td><code>~/.aither/auth.json</code></td><td><code>$HOME/.aither/auth.json</code></td><td>Device-flow bearer credentials; paired with <code>~/.aither/local-token</code> for local daemon auth.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="wrap" id="build">
+      <h2>Build &amp; Install</h2>
+      <p class="sub">Builds natively for Linux (<code>x64</code> / <code>arm64</code>), Windows (<code>x64</code> / <code>arm64</code>), and macOS (Apple Silicon / Intel). Requires Rust (stable) with <code>cargo-gc</code> 0.2.0, Bun 1.4.5, Node.js 24, and Zig 0.17 (for the terminal's <code>libghostty-vt</code>).</p>
+      <pre><code>git clone https://github.com/Aitherium/awcode
+cd awcode
+
+# 1. Fetch unmodified VS Code 1.150.0 extension host sources
+git clone --branch 1.150.0 --depth 1 https://github.com/microsoft/vscode upstream
+(cd upstream &amp;&amp; npx -y pnpm@12.16.0 install &amp;&amp; npx -y pnpm@12.16.0 run compile)
+
+# 2. Build the Bun extension host and native GPUI binary
+cargo install cargo-gc --version 0.2.0 --locked
+bun port/tools/build-exthost
+(cd native &amp;&amp; cargo gc build --release -p app)
+
+# 3. Run unit tests for the headless aither crate
+(cd native &amp;&amp; cargo test -p aither)</code></pre>
+      <p class="note">Pre-built release archives and installers are published on <a href="https://github.com/Aitherium/awcode/releases">GitHub Releases</a>. Upstream RSCode is Apache-2.0 licensed, derived from Microsoft VS Code (MIT) with attribution preserved in <code>NOTICE.txt</code>.</p>
+    </section>
+
+    <section class="wrap" id="pairs">
+      <h2>Pairs With</h2>
+      <p class="sub">Pairing is composition, never dependency — <code>awcode</code> opens and edits repositories standalone, and activates local routing, code graphs, and lease-checked commits when sibling bricks are running.</p>
+      <p class="members">
+        <a href="https://aitherium.github.io/awrouter/">awrouter</a>
+        <a href="https://aitherium.github.io/awgit/">awgit</a>
+        <a href="https://aitherium.github.io/awgraph/">awgraph</a>
+        <a href="https://aitherium.github.io/awsh/">awsh</a>
+        <a href="https://aitherium.github.io/awdk/">awdk</a>
+        <a href="https://aitherium.github.io/awnix/">awnix</a>
+      </p>
+      <p class="why">Browse the full brick catalog on <a href="https://aitherium.github.io/">The Aither World</a> or inspect the machine-readable <a href="aither-manifest.json">aither-manifest.json</a>.</p>
+    </section>
+
+  </div>
+</main>
+
+<footer class="fk-about" id="fk-about" aria-labelledby="fk-about-h">
+  <div class="fk-about-hd">
+    <svg class="fk-mark" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+      <g transform="translate(256 256) scale(0.86) translate(-256 -256)">
+        <polygon points="256,96 400,360 112,360" stroke="currentColor" stroke-width="26" stroke-linejoin="round"/>
+        <circle cx="256" cy="262" r="52" fill="currentColor"/>
+        <circle cx="256" cy="262" r="26" fill="#07080B"/>
+        <circle cx="256" cy="262" r="10" fill="currentColor"/>
+      </g>
+    </svg>
+    <h2 id="fk-about-h">About this OS</h2>
+  </div>
+  <div class="fk-element" aria-label="Aitherium, element 0, symbol Ai, the element of creation">
+    <span class="fk-el-no">0</span>
+    <span class="fk-el-sy">Ai</span>
+    <span class="fk-el-nm">aitherium</span>
+  </div>
+  <p class="fk-brandlines">
+    <span>Aitherium · the element of creation</span>
+    <span>Aither — the medium creation moves through</span>
+  </p>
+  <div class="fk-family">
+    <a href="https://aitherium.com/about"><span class="n">Aitherium</span><span class="r">the company</span></a>
+    <a href="https://aitherium.com/"><span class="n">AitherOS</span><span class="r">the OS</span></a>
+    <a href="https://aitherium.github.io/awnix/"><span class="n m">awnix</span><span class="r">the base</span></a>
+    <a href="https://aitherium.github.io/awdk/"><span class="n m">awdk</span><span class="r">the SDK</span></a>
+    <a href="https://aitherium.github.io/awsh/"><span class="n m">awsh</span><span class="r">the shell</span></a>
+    <a href="https://aitherium.github.io/"><span class="n m">aw* bricks</span><span class="r">the frameworks</span></a>
+    <a href="https://github.com/Aitherium/awcode"><span class="n m">awcode</span><span class="r">the native IDE</span></a>
+  </div>
+  <p class="fk-colophon">Apache-2.0. Built on <a href="https://github.com/rokartur/rscode" rel="noopener">RSCode</a>, <a href="https://www.gpui.rs" rel="noopener">GPUI</a>, and <a href="https://bun.sh" rel="noopener">Bun</a>. Part of <a href="https://aitherium.github.io/">The Aither World</a>.</p>
+</footer>
+
+<nav class="fk-dock" aria-label="The family">
+  <a href="https://aitherium.com/" aria-label="AitherOS">
+    <svg class="fk-mark" viewBox="0 0 512 512" fill="none" aria-hidden="true">
+      <g transform="translate(256 256) scale(0.86) translate(-256 -256)">
+        <polygon points="256,96 400,360 112,360" stroke="currentColor" stroke-width="26" stroke-linejoin="round"/>
+        <circle cx="256" cy="262" r="52" fill="currentColor"/>
+        <circle cx="256" cy="262" r="26" fill="#07080B"/>
+        <circle cx="256" cy="262" r="10" fill="currentColor"/>
+      </g>
+    </svg>
+  </a>
+  <span class="fk-sep" aria-hidden="true"></span>
+  <a href="https://aitherium.github.io/">bricks</a>
+  <a href="./" aria-current="page">awcode</a>
+  <a href="https://aitherium.github.io/awrouter/">awrouter</a>
+  <a href="https://aitherium.github.io/awdk/">awdk</a>
+  <a href="https://aitherium.github.io/awsh/">awsh</a>
+  <a href="https://aitherium.github.io/awnix/">awnix</a>
+  <a href="https://aitherium.github.io/awknowledge/">guide</a>
+</nav>
+
+<script type="application/json" id="fk-index">[
+  {"t":"Architecture","h":"#architecture","k":"section","d":"product.json, aither crate, GPUI sidebar, aither-codegraph"},
+  {"t":"aither Crate","h":"#aither-crate","k":"section","d":"awrouter :8150, Sovereign Fusion :8182, awcopilot :10001/chat"},
+  {"t":"Protocol & Env","h":"#protocol","k":"section","d":"awcode:// protocol and environment variables"},
+  {"t":"Build & Install","h":"#build","k":"section","d":"Rust, cargo-gc, Bun extension host, cargo test -p aither"},
+  {"t":"awrouter","h":"https://aitherium.github.io/awrouter/","k":"pairs with","d":"local OpenAI-compatible routing plane"},
+  {"t":"awgit","h":"https://aitherium.github.io/awgit/","k":"pairs with","d":"worktree leases and safe blob-commit"},
+  {"t":"awgraph","h":"https://aitherium.github.io/awgraph/","k":"pairs with","d":"semantic AST + tree-sitter code graph"},
+  {"t":"awsh","h":"https://aitherium.github.io/awsh/","k":"pairs with","d":"agent-native shell and persistent session daemon"},
+  {"t":"awdk","h":"https://aitherium.github.io/awdk/","k":"pairs with","d":"Aither World agent SDK"},
+  {"t":"awnix","h":"https://aitherium.github.io/awnix/","k":"pairs with","d":"immutable Linux base for agents"},
+  {"t":"GitHub Source","h":"https://github.com/Aitherium/awcode","k":"repo","d":"Aitherium/awcode (Apache-2.0)"},
+  {"t":"The Aither World","h":"https://aitherium.github.io/","k":"family","d":"all aw* bricks"}
+]</script>
+<script>
+(function () {
+  var d = document;
+  var clock = d.querySelector("[data-fk-clock]");
+  function tick() {
+    var n = new Date();
+    var day = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][n.getDay()];
+    var p = function (x) { return (x < 10 ? "0" : "") + x; };
+    clock.textContent = day + " " + p(n.getHours()) + ":" + p(n.getMinutes());
+  }
+  if (clock) { tick(); setInterval(tick, 15000); }
+
+  var src = d.getElementById("fk-index");
+  var items = [];
+  try { items = JSON.parse(src ? src.textContent : "[]"); } catch (e) { items = []; }
+  if (!items.length) return;
+
+  var box = d.createElement("div");
+  box.className = "fk-spot";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  box.setAttribute("aria-label", "Search");
+  box.innerHTML = '<div class="fk-spot-box"><label class="fk-spot-in"><span class="fk-caps">⌘K</span>' +
+    '<input type="search" autocomplete="off" spellcheck="false" placeholder="jump to a section or brick" ' +
+    'aria-controls="fk-spot-list"></label><ul id="fk-spot-list" role="listbox"></ul></div>';
+  d.body.appendChild(box);
+  var input = box.querySelector("input"), list = box.querySelector("ul"), sel = 0, shown = [], last = null;
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+  function score(it, q) {
+    if (!q) return 1;
+    var t = (it.t || "").toLowerCase(), hay = t + " " + (it.k || "") + " " + (it.d || "").toLowerCase();
+    if (t.indexOf(q) === 0) return 3;
+    if (t.indexOf(q) > -1) return 2;
+    return hay.indexOf(q) > -1 ? 1 : 0;
+  }
+  function render() {
+    var q = input.value.trim().toLowerCase();
+    shown = items.map(function (it, i) { return { it: it, s: score(it, q), i: i }; })
+      .filter(function (x) { return x.s > 0; })
+      .sort(function (a, b) { return b.s - a.s || a.i - b.i; })
+      .slice(0, 40);
+    sel = Math.min(sel, Math.max(0, shown.length - 1));
+    list.innerHTML = shown.length ? shown.map(function (x, i) {
+      return '<li role="option" aria-selected="' + (i === sel) + '"><a href="' + esc(x.it.h) + '">' +
+        '<span class="t' + (/^aw/.test(x.it.t || "") ? " m" : "") + '">' + esc(x.it.t) + '</span>' +
+        (x.it.d ? '<span class="d">' + esc(x.it.d) + '</span>' : '') +
+        '<span class="k">' + esc(x.it.k || "") + '</span></a></li>';
+    }).join("") : '<li class="fk-none">nothing matches that</li>';
+  }
+  function open() { last = d.activeElement; box.classList.add("open"); input.value = ""; sel = 0; render(); input.focus(); }
+  function close() { box.classList.remove("open"); if (last && last.focus) last.focus(); }
+  function move(n) {
+    if (!shown.length) return;
+    sel = (sel + n + shown.length) % shown.length; render();
+    var li = list.children[sel]; if (li && li.scrollIntoView) li.scrollIntoView({ block: "nearest" });
+  }
+
+  d.addEventListener("keydown", function (e) {
+    var k = e.key, isOpen = box.classList.contains("open");
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || "") || (e.target && e.target.isContentEditable);
+    if ((e.metaKey || e.ctrlKey) && (k === "k" || k === "K")) { e.preventDefault(); if (isOpen) close(); else open(); return; }
+    if (!isOpen) { if (k === "/" && !typing) { e.preventDefault(); open(); } return; }
+    if (k === "Escape") { e.preventDefault(); close(); }
+    else if (k === "ArrowDown") { e.preventDefault(); move(1); }
+    else if (k === "ArrowUp") { e.preventDefault(); move(-1); }
+    else if (k === "Enter" && shown[sel]) { e.preventDefault(); location.href = shown[sel].it.h; }
+  });
+  input.addEventListener("input", function () { sel = 0; render(); });
+  box.addEventListener("click", function (e) { if (e.target === box) close(); });
+  var triggers = d.querySelectorAll("[data-fk-spotlight]");
+  for (var i = 0; i < triggers.length; i++) {
+    triggers[i].addEventListener("click", function (e) { e.preventDefault(); open(); });
+  }
+})();
+</script>
+</body>
+</html>
