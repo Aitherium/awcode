@@ -45,14 +45,14 @@ impl Default for AitherSidebarState {
     fn default() -> Self {
         Self {
             active_model: DEFAULT_FLAGSHIP_MODEL.to_string(),
-            session_id: "aither-code-main".to_string(),
+            session_id: "awcode-main".to_string(),
             busy: false,
-            status_line: "Sovereign $0 · local 5090 + DGX Spark".to_string(),
+            status_line: "awrouter :8150 · awcopilot :10001 · $0 sovereign".to_string(),
             available_models: vec![DEFAULT_FLAGSHIP_MODEL.to_string()],
             pillars: SixPillarsState::default(),
             entries: vec![SidebarEntry {
                 role: "aither".to_string(),
-                body: "Aither Code ready. Persistent :10001/chat, Router :8150, and Sovereign Fusion ($0) wired — zero WebView overhead.".to_string(),
+                body: "awcode ready. Wired to awrouter (:8150), awcopilot persistent :10001/chat, and Sovereign Fusion ($0) — zero WebView overhead.".to_string(),
             }],
         }
     }
@@ -283,7 +283,7 @@ impl Workbench {
                                 div()
                                     .text_size(px(12.))
                                     .text_color(rgb(EMERALD))
-                                    .child("AITHER CODE · SOVEREIGN $0"),
+                                    .child("AWCODE · SOVEREIGN $0"),
                             )
                             .child(
                                 div()
@@ -357,7 +357,7 @@ impl Workbench {
                             .on_click(cx.listener(|workbench, _, window, cx| {
                                 let _ = workbench.execute_command("aither.refreshModels", Vec::new(), window, cx);
                             }))
-                            .child("Probe :8150"),
+                            .child("awrouter :8150"),
                     )
                     .child(
                         div()

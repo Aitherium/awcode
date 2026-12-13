@@ -1,7 +1,7 @@
 {
 	"name": "aither-codegraph",
 	"displayName": "Aither CodeGraph & awgit",
-	"description": "CodeGraph symbol intelligence, awgit concurrent-worktree lease decorations, and aw* tool-pack commands for Aither Code.",
+	"description": "CodeGraph symbol intelligence, awgit concurrent-worktree lease decorations, and aw* tool-pack commands for awcode.",
 	"version": "0.1.0",
 	"publisher": "aitherium",
 	"license": "Apache-2.0",

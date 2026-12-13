@@ -1,4 +1,4 @@
-name: Aither Code Fast CI
+name: awcode Fast CI
 
 # Uses only first-party actions/checkout so Aitherium org `allowed_actions: selected` passes cleanly.
 on:

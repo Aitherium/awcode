@@ -137,7 +137,8 @@ impl<T: HttpTransport> SessionClient<T> {
     }
 
     pub fn from_env(transport: T, creds: AuthCredentials) -> Self {
-        let base_url = std::env::var("AWSH_AGENT_URL")
+        let base_url = std::env::var("AWCOPILOT_URL")
+            .or_else(|_| std::env::var("AWSH_AGENT_URL"))
             .unwrap_or_else(|_| DEFAULT_AWSH_AGENT_URL.to_string());
         Self::new(base_url, transport, creds)
     }

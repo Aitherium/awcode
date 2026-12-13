@@ -106,10 +106,12 @@ impl<T: HttpTransport> RouterClient<T> {
     }
 
     pub fn from_env(transport: T, creds: AuthCredentials) -> Self {
-        let base_url = std::env::var("AITHER_ROUTER_URL")
+        let base_url = std::env::var("AWROUTER_URL")
+            .or_else(|_| std::env::var("AITHER_ROUTER_URL"))
             .or_else(|_| std::env::var("OPENAI_BASE_URL"))
             .unwrap_or_else(|_| DEFAULT_ROUTER_URL.to_string());
-        let default_model = std::env::var("AITHER_CODE_MODEL")
+        let default_model = std::env::var("AWCODE_MODEL")
+            .or_else(|_| std::env::var("AITHER_CODE_MODEL"))
             .unwrap_or_else(|_| DEFAULT_FLAGSHIP_MODEL.to_string());
         let mut client = Self::new(base_url, transport, creds);
         client.default_model = default_model;

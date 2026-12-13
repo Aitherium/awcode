@@ -2,33 +2,33 @@
   <img src="port/assets/icon.png" alt="" width="128" height="128">
 </p>
 
-<h1 align="center">Aither Code</h1>
+<h1 align="center">awcode</h1>
 
 <p align="center">
   Native Rust GPUI IDE for AitherOS, awnix &amp; UprizeOS — built on <a href="https://github.com/rokartur/rscode">RSCode</a> (VS Code 1.150.0)
 </p>
 
 <p align="center">
-  <a href="https://github.com/Aitherium/aither-code/releases"><b>Releases</b></a>
+  <a href="https://github.com/Aitherium/awcode/releases"><b>Releases</b></a>
   &nbsp;·&nbsp;
-  <a href="#aither-integration">Aither Integration</a>
+  <a href="#aw-stack-integration">aw* Stack Integration</a>
   &nbsp;·&nbsp;
   <a href="#benchmark">Benchmark</a>
   &nbsp;·&nbsp;
   <a href="#build">Build</a>
 </p>
 
-## Aither Integration
+## aw* Stack Integration (`awcode` × `awrouter` × `awcopilot`)
 
-**Aither Code** keeps a surgical diff over upstream RSCode so upstream rebases stay cheap:
+**awcode** keeps a surgical diff over upstream RSCode so upstream rebases stay cheap while snapping cleanly into the `aw*` family:
 
-- **Branding Overlay (`port/product.json`):** `aither-code` binary, `aither-code://` protocol (deep-linked from [UprizeOS](https://github.com/Aitherium/uprizeos)), `~/.aither-code` data dir.
+- **Branding Overlay (`port/product.json`):** `awcode` binary, `awcode://` protocol (deep-linked from [UprizeOS](https://github.com/Aitherium/uprizeos)), `~/.awcode` data dir.
 - **Pure-Rust Core Crate (`native/crates/aither`, `#![forbid(unsafe_code)]`):**
-  - **Aither Router (`:8150`):** `aitherzeal-35b` default, interactive priority headers (`X-Priority: critical`), inline FIM, and per-model-family sampling guards.
-  - **Aither Copilot Fusion (`preset="sovereign"`):** `$0` local multi-tier runs (RTX 5090 + DGX Spark + Ignis verifier) with `awgit` lease preflight.
-  - **Persistent `:10001/chat` (`awsh-agent`):** shared session/memory parity with `awcopilot` + typed **Six Pillars** (`P1–P6`) cognitive stream.
+  - **`awrouter` (`AWROUTER_URL` / `:8150`):** `aitherzeal-35b` default, interactive priority headers (`X-Priority: critical`, `X-Caller-Priority: 0`), inline FIM with `X-Awzeal-Shed: no-think` (never busy-downgraded to `bonsai-4b`), and per-model-family sampling guards.
+  - **`awcopilot` Fusion (`preset="sovereign"`):** `$0` local multi-tier builds (RTX 5090 + DGX Spark + Ignis verifier) with `awgit` lease preflight.
+  - **`awcopilot` Persistent Session (`AWCOPILOT_URL` / `:10001/chat`):** shared conversation history, memory, and typed **Six Pillars (`P1–P6`)** cognitive stream across `awcode`, browser `awcopilot`, and `awnix-fairy-voice`.
 - **Native GPUI Aitherium Obsidian Sidebar (`native/crates/app/src/workbench/aither_sidebar.rs`):** zero WebView dependency — renders natively on `awnix` (Hyprland/Wayland), Windows, and macOS.
-- **Built-in Extension (`port/extensions/aither-codegraph`):** `CodeGraph` symbol intelligence, `awgit` lease status & safe commits, and `aw*` tool-pack commands.
+- **Built-in Extension (`port/extensions/aither-codegraph`):** `CodeGraph` symbol intelligence, `awgit` lease status & safe `blob-commit`, and `aw*` tool-pack commands.
 
 ---
 
