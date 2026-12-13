@@ -1,0 +1,37 @@
+name: Aither Code Fast CI
+
+# Uses only first-party actions/checkout so Aitherium org `allowed_actions: selected` passes cleanly.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  aither-crate:
+    name: Pure-Rust aither crate + aither-codegraph extension
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run pure-Rust aither crate unit tests & strict clippy
+        working-directory: native
+        run: |
+          rustup component add clippy
+          cargo test -p aither
+          cargo clippy -p aither --all-targets -- -D warnings
+      - name: Verify built-in aither-codegraph extension helpers
+        run: |
+          node -e '
+            const assert = require("assert");
+            const lib = require("./port/extensions/aither-codegraph/lib.js");
+            const leases = lib.parseAwgitLeaseOutput("src/proxy.ts (agent-1)\n");
+            assert.strictEqual(lib.formatLeaseBadge(leases, "src/proxy.ts"), "awgit: leased (agent-1)");
+            assert.throws(() => lib.buildBlobCommitArgs({ message: "m", paths: [] }));
+            assert.strictEqual(lib.buildBlobCommitArgs({ message: "m", paths: ["a.rs"] })[0], "blob-commit");
+            assert.strictEqual(lib.buildCodeGraphQuery("RouterClient", "r.rs").query, "RouterClient");
+            console.log("aither-codegraph helpers PASSED");
+          '
