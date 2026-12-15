@@ -134,7 +134,7 @@ jobs:
           PRERELEASE: ${{ inputs.prerelease && '1' || '' }}
       - name: packaged smoke
         if: ${{ !cancelled() }}
-        run: APP=native/target/RSCode-win32-${{ matrix.arch }}/awcode.exe port/tools/linux/smoke
+        run: APP=native/target/awcode-win32-${{ matrix.arch }}/awcode.exe port/tools/linux/smoke
       - name: user setup
         if: ${{ !cancelled() }}
         run: |
@@ -213,7 +213,7 @@ jobs:
         with:
           name: awcode-win32-${{ matrix.arch }}
           path: |
-            native/target/RSCode-*-win32-${{ matrix.arch }}.zip
+            native/target/awcode-*-win32-${{ matrix.arch }}.zip
             native/target/awcodeUserSetup-${{ matrix.arch }}-*.exe
             native/target/win32-${{ matrix.arch }}*.json
           if-no-files-found: error

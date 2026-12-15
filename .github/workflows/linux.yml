@@ -117,7 +117,7 @@ jobs:
         with:
           name: awcode-linux-${{ matrix.arch }}
           path: |
-            native/target/RSCode-*-linux-${{ matrix.arch }}.tar.gz
-            native/target/RSCode-*-linux-${{ matrix.arch }}.AppImage
+            native/target/awcode-*-linux-${{ matrix.arch }}.tar.gz
+            native/target/awcode-*-linux-${{ matrix.arch }}.AppImage
             native/target/linux-${{ matrix.arch }}*.json
           if-no-files-found: error

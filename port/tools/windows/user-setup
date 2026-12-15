@@ -7,14 +7,15 @@
 // Run on Windows after port/tools/package-windows, with iscc on PATH (windows.yml):
 //   bun port/tools/windows/user-setup    env OUT (default <target dir>), TAG as package-windows; RELEASE and
 //   UPDATE_URL replace the product's (windows.yml's update check installs a lower release that reads a local feed).
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { displayVersion, writeFeedEntries } from '../app-files.ts';
 import { vscodeSrc } from '../vscode-src.ts';
 
 const arch = process.arch === 'arm64' ? 'arm64' : 'x64';
 const targetDir = process.env.CARGO_TARGET_DIR ?? join(process.cwd(), 'native/target');
-const source = join(targetDir, `RSCode-win32-${arch}`);
+const preferredSource = join(targetDir, `awcode-win32-${arch}`);
+const source = existsSync(preferredSource) ? preferredSource : join(targetDir, `RSCode-win32-${arch}`);
 const out = process.env.OUT ?? targetDir;
 const productPath = join(source, 'resources/app/product.json');
 const product = JSON.parse(readFileSync(productPath, 'utf8'));
