@@ -16,6 +16,14 @@
     "awnix"
   ],
   "includes": [],
-  "speaks_to": "any OpenAI-compatible router or VS Code Open VSX extension",
-  "generated_at": "2026-12-13T18:50:00Z"
+  "metrics": {
+    "files": {
+      "value": 2225,
+      "as_of": "2026-12-15T14:28:14Z"
+    },
+    "tests": {
+      "value": 63,
+      "as_of": "2026-12-15T14:28:14Z"
+    }
+  }
 }
