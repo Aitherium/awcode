@@ -23,6 +23,10 @@
 				"title": "Aither: CodeGraph Symbol Lookup"
 			},
 			{
+				"command": "aither.codegraph.callers",
+				"title": "Aither: CodeGraph Symbol Callers"
+			},
+			{
 				"command": "aither.awgit.leaseStatus",
 				"title": "Aither: Check awgit Worktree Leases"
 			},
@@ -32,7 +36,7 @@
 			},
 			{
 				"command": "aither.packs.uprizeHealth",
-				"title": "Aither: Check UprizeOS / OccupySaaS Health"
+				"title": "Aither: Check UprizeOS Health"
 			}
 		]
 	}
