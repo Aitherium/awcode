@@ -75,6 +75,14 @@ impl Workbench {
         }
     }
 
+    /// A change inside the secondary side bar (the Aither sidebar): its part view alone draws again.
+    pub(super) fn notify_auxiliary_bar(&self, cx: &mut Context<Self>) {
+        match self.part_views.get(&CachedPart::Grid(Part::AuxiliaryBar)) {
+            Some(view) => App::notify(cx, view.entity_id()),
+            None => cx.notify(),
+        }
+    }
+
     #[cfg(test)]
     pub(super) fn part_view_entity(&self, part: CachedPart) -> Option<&gpui::Entity<PartView>> {
         self.part_views.get(&part)

@@ -3,11 +3,12 @@
 //! Zero WebView dependency — renders natively on awnix (Hyprland/Wayland),
 //! Windows, and macOS using gpui-fast Retained Mode. All network I/O runs off
 //! the GPUI main thread via `cx.background_spawn` and returns results through
-//! `cx.spawn` before calling `cx.notify()`.
+//! `cx.spawn` before calling `self.notify_auxiliary_bar(cx)` so only the
+//! secondary side bar redraws.
 
 use aither::{
-    AitherClient, ChatTurnRequest, DEFAULT_FLAGSHIP_MODEL, FusionRequest, PillarKind,
-    SixPillarsState,
+    AitherClient, ChatTurnRequest, DEFAULT_APP_URL, DEFAULT_FLAGSHIP_MODEL, FusionRequest,
+    PillarKind, SixPillarsState, is_http_url,
 };
 use gpui::{
     AnyElement, AppContext, Context, InteractiveElement, IntoElement, ParentElement,
@@ -24,6 +25,8 @@ const EMERALD: u32 = 0x10B981;
 const CYAN: u32 = 0x00E5FF;
 const TEXT_PRIMARY: u32 = 0xF8FAFC;
 const TEXT_MUTED: u32 = 0x94A3B8;
+const MAX_SIDEBAR_ENTRIES: usize = 64;
+const VISIBLE_SIDEBAR_ENTRIES: usize = 12;
 
 #[derive(Debug, Clone)]
 pub(super) struct SidebarEntry {
@@ -39,6 +42,19 @@ pub(super) struct AitherSidebarState {
     pub available_models: Vec<String>,
     pub pillars: SixPillarsState,
     pub entries: Vec<SidebarEntry>,
+}
+
+impl AitherSidebarState {
+    pub(super) fn push_entry(&mut self, role: impl Into<String>, body: impl Into<String>) {
+        if self.entries.len() >= MAX_SIDEBAR_ENTRIES {
+            let drain = self.entries.len() + 1 - MAX_SIDEBAR_ENTRIES;
+            self.entries.drain(..drain);
+        }
+        self.entries.push(SidebarEntry {
+            role: role.into(),
+            body: body.into(),
+        });
+    }
 }
 
 impl Default for AitherSidebarState {
@@ -93,8 +109,13 @@ impl Workbench {
 
         self.commands.register("aither.openUprize", |_, _, _, cx| {
             let url = std::env::var("UPRIZE_URL")
-                .unwrap_or_else(|_| "https://occupysaas.aitherium.com/".to_string());
-            cx.open_url(&url);
+                .ok()
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty())
+                .unwrap_or_else(|| DEFAULT_APP_URL.to_string());
+            if is_http_url(&url) {
+                cx.open_url(&url);
+            }
             Outcome::done()
         });
     }
@@ -107,10 +128,16 @@ impl Workbench {
             .unwrap_or_else(|| ".".to_string())
     }
 
+    fn aither_active_file(&self) -> Option<String> {
+        self.active_file_to_reveal()
+            .and_then(|mut paths| paths.pop())
+            .map(|path| path.display().to_string())
+    }
+
     fn aither_refresh_models(&mut self, cx: &mut Context<Self>) {
         self.aither.busy = true;
-        self.aither.status_line = "Probing Aither Router (:8150/v1/models)...".to_string();
-        cx.notify();
+        self.aither.status_line = "Probing awrouter (/v1/models)...".to_string();
+        self.notify_auxiliary_bar(cx);
 
         let task = cx.background_spawn(async move {
             let client = AitherClient::from_env();
@@ -133,7 +160,7 @@ impl Workbench {
                         workbench.aither.status_line = format!("Router offline: {err}");
                     }
                 }
-                cx.notify();
+                workbench.notify_auxiliary_bar(cx);
             });
         })
         .detach();
@@ -143,11 +170,9 @@ impl Workbench {
         let root = self.aither_workspace_root();
         self.aither.busy = true;
         self.aither.status_line = "Running Sovereign Fusion ($0 local)...".to_string();
-        self.aither.entries.push(SidebarEntry {
-            role: "fusion".to_string(),
-            body: format!("Queued preset=sovereign ($0): {task_desc}"),
-        });
-        cx.notify();
+        self.aither
+            .push_entry("fusion", format!("Queued preset=sovereign ($0): {task_desc}"));
+        self.notify_auxiliary_bar(cx);
 
         let bg = cx.background_spawn(async move {
             let client = AitherClient::from_env();
@@ -161,21 +186,17 @@ impl Workbench {
                 match result {
                     Ok(run) => {
                         workbench.aither.status_line =
-                            format!("Fusion {} · ${:.2}", run.status, run.cost_usd);
-                        workbench.aither.entries.push(SidebarEntry {
-                            role: "ignis".to_string(),
-                            body: format!("[{}] {}", run.run_id, run.summary),
-                        });
+                            format!("Fusion {} · ${:.2}", run.effective_status(), run.cost_usd);
+                        workbench.aither.push_entry("ignis", run.display_summary());
                     }
                     Err(err) => {
                         workbench.aither.status_line = "Fusion endpoint offline".to_string();
-                        workbench.aither.entries.push(SidebarEntry {
-                            role: "error".to_string(),
-                            body: format!("Sovereign Fusion error: {err}"),
-                        });
+                        workbench
+                            .aither
+                            .push_entry("error", format!("Sovereign Fusion error: {err}"));
                     }
                 }
-                cx.notify();
+                workbench.notify_auxiliary_bar(cx);
             });
         })
         .detach();
@@ -183,14 +204,12 @@ impl Workbench {
 
     fn aither_send_chat_turn(&mut self, message: String, cx: &mut Context<Self>) {
         let root = self.aither_workspace_root();
+        let active_file = self.aither_active_file();
         let session_id = self.aither.session_id.clone();
         self.aither.busy = true;
-        self.aither.status_line = "Streaming via :10001/chat (awsh-agent)...".to_string();
-        self.aither.entries.push(SidebarEntry {
-            role: "you".to_string(),
-            body: message.clone(),
-        });
-        cx.notify();
+        self.aither.status_line = "Streaming via awcopilot (/chat)...".to_string();
+        self.aither.push_entry("you", message.clone());
+        self.notify_auxiliary_bar(cx);
 
         let bg = cx.background_spawn(async move {
             let client = AitherClient::from_env();
@@ -198,7 +217,7 @@ impl Workbench {
                 session_id,
                 message,
                 workspace_root: Some(root),
-                active_file: None,
+                active_file,
             })
         });
         cx.spawn(async move |this, cx| {
@@ -213,21 +232,17 @@ impl Workbench {
                         if let Some(level) = reply.effort_level {
                             workbench.aither.pillars.effort_level = Some(level);
                         }
-                        workbench.aither.status_line = "Synced with :10001/chat".to_string();
-                        workbench.aither.entries.push(SidebarEntry {
-                            role: "aither".to_string(),
-                            body: reply.reply,
-                        });
+                        workbench.aither.status_line = "Synced with awcopilot (/chat)".to_string();
+                        workbench.aither.push_entry("aither", reply.reply);
                     }
                     Err(err) => {
-                        workbench.aither.status_line = ":10001/chat unreachable".to_string();
-                        workbench.aither.entries.push(SidebarEntry {
-                            role: "error".to_string(),
-                            body: format!("awsh-agent error: {err}"),
-                        });
+                        workbench.aither.status_line = "awcopilot /chat unreachable".to_string();
+                        workbench
+                            .aither
+                            .push_entry("error", format!("awcopilot error: {err}"));
                     }
                 }
-                cx.notify();
+                workbench.notify_auxiliary_bar(cx);
             });
         })
         .detach();
@@ -243,7 +258,11 @@ impl Workbench {
             .unwrap_or_else(|| "AUTO".to_string());
         let active_model = self.aither.active_model.clone();
         let status = self.aither.status_line.clone();
-        let entries = self.aither.entries.clone();
+        let start = self
+            .aither
+            .entries
+            .len()
+            .saturating_sub(VISIBLE_SIDEBAR_ENTRIES);
 
         let pillars = [
             PillarKind::P1Intent,
@@ -377,7 +396,7 @@ impl Workbench {
                             .child("UprizeOS"),
                     ),
             )
-            // Chronological timeline feed
+            // Chronological timeline feed (bounded slice, zero full-Vec clone per frame)
             .child(
                 div()
                     .flex()
@@ -385,7 +404,7 @@ impl Workbench {
                     .flex_1()
                     .min_h_0()
                     .gap(px(6.))
-                    .children(entries.into_iter().rev().take(12).rev().map(|entry| {
+                    .children(self.aither.entries[start..].iter().map(|entry| {
                         div()
                             .p(px(8.))
                             .rounded(px(6.))
@@ -405,7 +424,7 @@ impl Workbench {
                                 div()
                                     .text_size(px(11.))
                                     .text_color(rgb(TEXT_PRIMARY))
-                                    .child(entry.body),
+                                    .child(entry.body.clone()),
                             )
                     })),
             )
