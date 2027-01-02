@@ -12,6 +12,7 @@ pub mod auth;
 pub mod bricks;
 pub mod control_plane;
 pub mod fusion;
+pub mod ide_bridge;
 pub mod router;
 pub mod session;
 pub mod transport;
@@ -28,6 +29,12 @@ pub use control_plane::{
     genesis_override, is_http_url, is_loopback_url, names_mcp_gateway, normalize_v1_endpoint,
 };
 pub use fusion::{FusionClient, FusionPolicy, FusionRequest, FusionRunResult, FusionTier};
+pub use ide_bridge::{
+    AwcodeOpenUri, AwshShellResolution, DEFAULT_CONTEXT_BUS_URL, GuardFinding, OsTier,
+    TierScopePolicy, awcode_open_uri_to_file_target, build_context_bus_payload,
+    build_opencopilot_guard_args, parse_awcode_open_query, parse_guard_findings,
+    resolve_awsh_shell_with, resolve_os_tier, resolve_os_tier_from,
+};
 pub use router::{
     ChatMessage, DEFAULT_FLAGSHIP_MODEL, FimRequest, ModelEntry, ModelFamily, RouterClient,
     SamplingPreset,

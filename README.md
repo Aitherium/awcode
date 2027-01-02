@@ -41,6 +41,7 @@
   - **`awcopilot` Persistent Session (`AWCOPILOT_URL` / `:10001/chat`):** shared conversation history, memory, and typed **Six Pillars (`P1–P6`)** cognitive stream across `awcode`, browser `awcopilot`, and `awnix-fairy-voice`.
 - **Native GPUI Aitherium Obsidian Sidebar (`native/crates/app/src/workbench/aither_sidebar.rs`):** zero WebView dependency — renders natively on `awnix` (Hyprland/Wayland), Windows, and macOS.
 - **Built-in Extension (`port/extensions/aither-codegraph`):** `CodeGraph` symbol intelligence, `awgit` lease status & safe `blob-commit`, and `aw*` tool-pack commands.
+- **Built-in Extension (`port/extensions/aither-awcopilot`):** shared `awcopilot` Universal UI sidebar (`awconnect-next` host bridge), `opencopilot` inline FIM / pre-flight `shield` / `guard` diagnostics + Quick Fixes, default `AitherShell (awsh)` terminal profile, live `:8362` context bus publisher, `awcode://open` URI handler, and 4-tier OS scoping.
 
 ---
 
