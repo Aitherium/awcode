@@ -133,6 +133,11 @@ pub(super) async fn handle_url(workbench: &WeakEntity<Workbench>, uri: Uri, trus
     if uri.authority == "file" && !uri.path.is_empty() {
         return open_file_url(workbench, &uri.path, new_window, cx).await;
     }
+    if uri.authority == "open"
+        && let Some(target) = aither::ide_bridge::awcode_open_uri_to_file_target(&uri.query)
+    {
+        return open_file_url(workbench, &target, new_window, cx).await;
+    }
     handle_extension_url(workbench, uri, trusted, cx).await
 }
 
