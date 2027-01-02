@@ -386,12 +386,12 @@ describe('aither-awcopilot extension helpers', () => {
 		expect(isAllowedTierEndpoint('http://127.0.0.1:8150', hearthPolicy)).toBe(true);
 		expect(isAllowedTierEndpoint('http://127.0.0.1:8362', hearthPolicy, { rejectMcpGateway: false })).toBe(true);
 		expect(isAllowedTierEndpoint('https://router.aitherium.com', hearthPolicy)).toBe(false);
-		expect(isAllowedTierEndpoint('http://100.64.0.1:8150', hearthPolicy)).toBe(false);
+		expect(isAllowedTierEndpoint('http://198.51.100.10:8150', hearthPolicy)).toBe(false);
 		expect(isAllowedTierEndpoint('https://evil.example:8362', hearthPolicy, { rejectMcpGateway: false })).toBe(false);
 
 		// AitherOS allows remote non-MCP endpoints, but still rejects MCP gateways
 		const aitherPolicy = getTierPolicy('aitheros', false);
-		expect(isAllowedTierEndpoint('http://100.64.0.1:8150', aitherPolicy)).toBe(true);
+		expect(isAllowedTierEndpoint('http://198.51.100.10:8150', aitherPolicy)).toBe(true);
 		expect(isAllowedTierEndpoint('https://mcp.aitherium.com', aitherPolicy)).toBe(false);
 		expect(isAllowedTierEndpoint('http://127.0.0.1:8182', aitherPolicy)).toBe(false);
 
@@ -399,7 +399,7 @@ describe('aither-awcopilot extension helpers', () => {
 		const root = path.resolve('/tmp/awcode-ws-boundary');
 		expect(resolveSafeWorkspacePath(root, path.join(root, 'src', 'index.ts')).relPath).toBe('src/index.ts');
 		expect(() => resolveSafeWorkspacePath(root, '/etc/passwd')).toThrow();
-		expect(() => resolveSafeWorkspacePath(root, '/home/wzns/.aither/harness_token')).toThrow();
+		expect(() => resolveSafeWorkspacePath(root, '/home/dev/.aither/harness_token')).toThrow();
 		expect(() => resolveSafeWorkspacePath(root, '/tmp/awcode-ws-boundary-other/secret.env')).toThrow();
 
 		// Decision choice fails closed (never defaults missing decision to approve)
