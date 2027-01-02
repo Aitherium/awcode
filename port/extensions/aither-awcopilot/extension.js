@@ -21,6 +21,9 @@ const {
 	cleanFimCompletion,
 	normalizeRepoPath,
 	isHttpUrl,
+	isLoopbackUrl,
+	isAllowedTierEndpoint,
+	buildLoopbackAuthHeaders,
 	isMcpGatewayUrl,
 	isSafeExternalHttpsUrl,
 	resolveSafeWorkspacePath,
@@ -200,8 +203,9 @@ async function runOpencopilotGuard({ filePath = '', content = null, diff = null,
 	};
 }
 
-async function runInlineFim(payload, { signal } = {}) {
+async function runInlineFim(payload, { signal, tierPolicy = null } = {}) {
 	const cfg = getConfig();
+	const policy = tierPolicy || resolveOsTier().policy;
 	const bin = resolveOpencopilotBin({ configuredBin: cfg.get('opencopilotBin', '') });
 	const cliArgs = buildIdeBridgeArgs('fim', { preset: payload.preset, maxTokens: payload.maxTokens });
 	try {
@@ -220,11 +224,11 @@ async function runInlineFim(payload, { signal } = {}) {
 		if (signal && signal.aborted) return '';
 	}
 
-	// Direct loopback HTTP fallback: AitherRouter (:8150) -> awzeal-d (:10000)
+	// Direct HTTP fallback: AitherRouter (:8150) -> awzeal-d (:10000), strictly loopback-only on HearthOS
 	const candidates = [
 		String(cfg.get('routerUrl', DEFAULT_ROUTER_URL) || DEFAULT_ROUTER_URL).trim().replace(/\/$/, ''),
 		String(cfg.get('awzealUrl', DEFAULT_AWZEAL_URL) || DEFAULT_AWZEAL_URL).trim().replace(/\/$/, ''),
-	].filter(u => isHttpUrl(u) && !isMcpGatewayUrl(u));
+	].filter(u => isAllowedTierEndpoint(u, policy, { rejectMcpGateway: true }));
 
 	for (const base of candidates) {
 		if (signal && signal.aborted) return '';
@@ -258,7 +262,7 @@ async function runChatTurn(prompt, contextObj, tierInfo) {
 	const cfg = getConfig();
 	const routerBase = String(cfg.get('routerUrl', DEFAULT_ROUTER_URL) || DEFAULT_ROUTER_URL).trim().replace(/\/$/, '');
 	const awzealBase = String(cfg.get('awzealUrl', DEFAULT_AWZEAL_URL) || DEFAULT_AWZEAL_URL).trim().replace(/\/$/, '');
-	const bases = [routerBase, awzealBase].filter(u => isHttpUrl(u) && !isMcpGatewayUrl(u));
+	const bases = [routerBase, awzealBase].filter(u => isAllowedTierEndpoint(u, tierInfo.policy, { rejectMcpGateway: true }));
 	const sysCtx = `awcode workspace=${contextObj.repo || 'workspace'} branch=${contextObj.branch || 'HEAD'} file=${contextObj.activeFile || 'none'} tier=${tierInfo.policy.label}`;
 
 	for (const base of bases) {
@@ -390,9 +394,7 @@ exports.activate = context => {
 
 	async function openFileAt(rawFile, line = 1, column = 1) {
 		const cwd = activeWorkspaceRoot();
-		const target = path.isAbsolute(rawFile)
-			? path.resolve(rawFile)
-			: resolveSafeWorkspacePath(cwd, rawFile).absPath;
+		const { absPath: target } = resolveSafeWorkspacePath(cwd, rawFile);
 		const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(target));
 		const editor = await vscode.window.showTextDocument(doc, { preview: false });
 		const pos = new vscode.Position(Math.max(0, Number(line) - 1), Math.max(0, Number(column) - 1));
@@ -455,9 +457,14 @@ exports.activate = context => {
 		const cwd = activeWorkspaceRoot();
 		const byUri = new Map();
 		for (const f of findings) {
-			const target = f.file
-				? (path.isAbsolute(f.file) ? f.file : path.join(cwd, f.file))
-				: filePath;
+			let target = filePath;
+			if (f.file) {
+				try {
+					target = resolveSafeWorkspacePath(cwd, f.file).absPath;
+				} catch {
+					continue;
+				}
+			}
 			if (!target) continue;
 			const uri = vscode.Uri.file(target);
 			const key = uri.toString();
@@ -486,9 +493,9 @@ exports.activate = context => {
 	async function fetchDecisions() {
 		const base = String(getConfig().get('contextBusUrl', DEFAULT_CONTEXT_BUS_URL) || DEFAULT_CONTEXT_BUS_URL).trim().replace(/\/$/, '');
 		const token = loadHarnessBearerToken();
-		if (isHttpUrl(base)) {
+		if (isAllowedTierEndpoint(base, tierInfo.policy, { rejectMcpGateway: false })) {
 			try {
-				const headers = token ? { Authorization: `Bearer ${token}` } : {};
+				const headers = buildLoopbackAuthHeaders(base, token);
 				const res = await fetch(`${base}/decisions?status=open`, {
 					headers,
 					signal: AbortSignal.timeout(2000),
@@ -509,9 +516,11 @@ exports.activate = context => {
 		const cleanId = String(id || '').trim();
 		if (!cleanId || /[/\\.]/.test(cleanId)) throw new Error('invalid decision card id');
 		const base = String(getConfig().get('contextBusUrl', DEFAULT_CONTEXT_BUS_URL) || DEFAULT_CONTEXT_BUS_URL).trim().replace(/\/$/, '');
+		if (!isAllowedTierEndpoint(base, tierInfo.policy, { rejectMcpGateway: false })) {
+			throw new Error('Blocked decision endpoint by URL or local-only tier policy');
+		}
 		const token = loadHarnessBearerToken();
-		const headers = { 'Content-Type': 'application/json' };
-		if (token) headers.Authorization = `Bearer ${token}`;
+		const headers = buildLoopbackAuthHeaders(base, token, { 'Content-Type': 'application/json' });
 		const res = await fetch(`${base}/decisions/${encodeURIComponent(cleanId)}/answer`, {
 			method: 'POST',
 			headers,
@@ -578,7 +587,8 @@ exports.activate = context => {
 		},
 		'awgit.safeCommit': async p => {
 			const cwd = activeWorkspaceRoot();
-			const targetPaths = Array.isArray(p.paths) ? p.paths : [];
+			const rawPaths = Array.isArray(p.paths) ? p.paths : [];
+			const targetPaths = rawPaths.map(item => resolveSafeWorkspacePath(cwd, item).relPath);
 			let leases = [];
 			try {
 				const lOut = await execFileWithStdin('awgit', ['lease', 'list', '--json'], { cwd, timeoutMs: 4000 });
@@ -612,6 +622,13 @@ exports.activate = context => {
 			hits: await queryCodeGraph(p.symbol || p.query, activeWorkspaceRoot(), p.mode || 'callers'),
 		}),
 		'terminal.run': async p => {
+			const cmdText = p.command && String(p.command).trim() ? String(p.command) : '';
+			if (cmdText) {
+				const verdict = await runOpencopilotShield(cmdText, { kind: 'tool_call', tool: 'terminal.run', osTier: tierInfo.tier });
+				if (verdict.blocked) {
+					throw new Error(verdict.reason || 'Blocked by opencopilot shield');
+				}
+			}
 			const prof = resolveAwshShell({ configuredBin: getConfig().get('awshBin', '') });
 			const term = vscode.window.createTerminal({
 				name: p.name || prof.name,
@@ -620,12 +637,8 @@ exports.activate = context => {
 				env: prof.env,
 			});
 			term.show(false);
-			if (p.command && String(p.command).trim()) {
-				const verdict = await runOpencopilotShield(String(p.command), { kind: 'tool_call', tool: 'terminal.run', osTier: tierInfo.tier });
-				if (verdict.blocked) {
-					throw new Error(verdict.reason || 'Blocked by opencopilot shield');
-				}
-				term.sendText(String(p.command), true);
+			if (cmdText) {
+				term.sendText(cmdText, true);
 			}
 			return { ok: true, terminal: prof.name };
 		},
@@ -790,6 +803,7 @@ exports.activate = context => {
 						const prefix = document.getText(new vscode.Range(new vscode.Position(0, 0), position));
 						const endLine = Math.max(0, document.lineCount - 1);
 						const suffix = document.getText(new vscode.Range(position, document.lineAt(endLine).range.end));
+						const livePolicy = resolveOsTier().policy;
 						const payload = buildFimPayload({
 							prefix,
 							suffix,
@@ -797,9 +811,9 @@ exports.activate = context => {
 							file: vscode.workspace.asRelativePath(document.uri),
 							preset: curCfg.get('fimPreset', 'sovereign'),
 							maxTokens: 128,
-							tierPolicy: resolveOsTier().policy,
+							tierPolicy: livePolicy,
 						});
-						const completion = await runInlineFim(payload, { signal: ac.signal });
+						const completion = await runInlineFim(payload, { signal: ac.signal, tierPolicy: livePolicy });
 						if (!completion || token.isCancellationRequested) {
 							resolve([]);
 							return;
@@ -897,11 +911,10 @@ exports.activate = context => {
 				const ctx = await collectWorkspaceContext();
 				postToWebview('context.changed', ctx);
 				const base = String(getConfig().get('contextBusUrl', DEFAULT_CONTEXT_BUS_URL) || DEFAULT_CONTEXT_BUS_URL).trim().replace(/\/$/, '');
-				if (!isHttpUrl(base)) return;
+				if (!isAllowedTierEndpoint(base, tierInfo.policy, { rejectMcpGateway: false })) return;
 				const payload = buildContextBusPayload({ ...ctx, contextBusUrl: base });
 				const token = loadHarnessBearerToken();
-				const headers = { 'Content-Type': 'application/json' };
-				if (token) headers.Authorization = `Bearer ${token}`;
+				const headers = buildLoopbackAuthHeaders(base, token, { 'Content-Type': 'application/json' });
 				await fetch(`${base}/context`, {
 					method: 'POST',
 					headers,
@@ -938,9 +951,7 @@ exports.activate = context => {
 					await vscode.commands.executeCommand('workbench.view.extension.aither-awcopilot');
 					postToWebview('chat.prompt', { prompt: parsed.prompt });
 				} else if (parsed.action === 'guard' && parsed.file) {
-					const target = path.isAbsolute(parsed.file)
-						? parsed.file
-						: resolveSafeWorkspacePath(activeWorkspaceRoot(), parsed.file).absPath;
+					const { absPath: target } = resolveSafeWorkspacePath(activeWorkspaceRoot(), parsed.file);
 					const res = await runOpencopilotGuard({ filePath: target, cwd: activeWorkspaceRoot() });
 					await applyGuardDiagnostics(target, res.findings);
 					postToWebview('guard.findings', { file: target, findings: res.findings });
@@ -1050,7 +1061,7 @@ exports.activate = context => {
 		}),
 		vscode.commands.registerCommand('aither.awcopilot.status', () => {
 			updateStatusBar();
-			const prof = resolveAwshShell({ configuredBin: cfg.get('awshBin', '') });
+			const prof = resolveAwshShell({ configuredBin: getConfig().get('awshBin', '') });
 			vscode.window.showInformationMessage(
 				`awcopilot v0.2.0 · Tier: ${tierInfo.policy.glyph} ${tierInfo.policy.label} (${tierInfo.source}) · Terminal: ${prof.shellPath} (${prof.resolvedKind})`,
 			);

@@ -744,6 +744,40 @@ function isHttpUrl(raw) {
 	}
 }
 
+function isLoopbackUrl(raw) {
+	const trimmed = String(raw || '').trim();
+	if (!trimmed || /[\u0000-\u0020\u007f]/.test(trimmed)) return false;
+	try {
+		const u = new URL(trimmed);
+		if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+		if (u.username || u.password) return false;
+		const schemeIdx = trimmed.indexOf('://');
+		if (schemeIdx < 0) return false;
+		const authority = trimmed.slice(schemeIdx + 3).split(/[/?#]/, 1)[0];
+		if (!authority || authority.includes('@')) return false;
+		const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+		return host === '127.0.0.1' || host === 'localhost' || host === '::1';
+	} catch {
+		return false;
+	}
+}
+
+function isAllowedTierEndpoint(raw, tierPolicy = null, { rejectMcpGateway = true } = {}) {
+	if (!isHttpUrl(raw)) return false;
+	if (rejectMcpGateway && isMcpGatewayUrl(raw)) return false;
+	const localOnly = Boolean(tierPolicy && (tierPolicy.localOnly || tierPolicy.allowRemoteMesh === false));
+	if (localOnly && !isLoopbackUrl(raw)) return false;
+	return true;
+}
+
+function buildLoopbackAuthHeaders(url, token, baseHeaders = {}) {
+	const headers = { ...baseHeaders };
+	if (token && isLoopbackUrl(url)) {
+		headers.Authorization = `Bearer ${token}`;
+	}
+	return headers;
+}
+
 function isMcpGatewayUrl(raw) {
 	try {
 		const u = new URL(String(raw || '').trim());
@@ -1153,6 +1187,9 @@ module.exports = {
 	cleanFimCompletion,
 	normalizeRepoPath,
 	isHttpUrl,
+	isLoopbackUrl,
+	isAllowedTierEndpoint,
+	buildLoopbackAuthHeaders,
 	isMcpGatewayUrl,
 	isSafeExternalHttpsUrl,
 	resolveSafeWorkspacePath,

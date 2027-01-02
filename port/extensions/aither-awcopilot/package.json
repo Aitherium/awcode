@@ -89,26 +89,31 @@
 				},
 				"aither.awcopilot.contextBusUrl": {
 					"type": "string",
+					"scope": "application",
 					"default": "http://127.0.0.1:8362",
 					"description": "Base URL for the local awsh harness context bus and Decision Cards daemon."
 				},
 				"aither.awcopilot.routerUrl": {
 					"type": "string",
+					"scope": "application",
 					"default": "http://127.0.0.1:8150",
 					"description": "Base URL for AitherRouter (:8150) fallback FIM/chat inference."
 				},
 				"aither.awcopilot.awzealUrl": {
 					"type": "string",
+					"scope": "application",
 					"default": "http://127.0.0.1:10000",
 					"description": "Base URL for local awzeal-d (:10000) sovereign fallback inference."
 				},
 				"aither.awcopilot.opencopilotBin": {
 					"type": "string",
+					"scope": "application",
 					"default": "",
 					"description": "Optional explicit path to the opencopilot CLI executable."
 				},
 				"aither.awcopilot.awshBin": {
 					"type": "string",
+					"scope": "application",
 					"default": "",
 					"description": "Optional explicit path to the awsh (AitherShell) executable."
 				}

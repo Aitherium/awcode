@@ -344,6 +344,9 @@
 	refreshBtn.addEventListener('click', () => void refreshAll());
 
 	window.addEventListener('message', ev => {
+		if (ev.origin === 'null' || (ev.source && ev.source !== window && ev.source !== window.parent)) {
+			return;
+		}
 		const msg = ev.data;
 		if (!msg || typeof msg !== 'object') return;
 		if (msg.channel !== CHANNEL && msg.channel !== 'awcode-copilot') return;

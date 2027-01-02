@@ -16,6 +16,9 @@ import {
 	localStaticGuard,
 	buildFimPayload,
 	cleanFimCompletion,
+	isLoopbackUrl,
+	isAllowedTierEndpoint,
+	buildLoopbackAuthHeaders,
 	isSafeExternalHttpsUrl,
 	resolveSafeWorkspacePath,
 	parseAwcodeUri,
@@ -335,6 +338,8 @@ describe('aither-awcopilot extension helpers', () => {
 		expect(fallbackJs).not.toContain('allow-same-origin');
 		expect(fallbackJs).toContain('allow-scripts allow-forms allow-downloads');
 		expect(fallbackJs).toContain("form-action 'none'");
+		expect(fallbackJs).toContain("ev.origin === 'null'");
+		expect(fallbackJs).toContain('ev.source !== window && ev.source !== window.parent');
 		expect(fallbackCss).not.toContain('-apple-system');
 		expect(fallbackCss).toContain(':focus-visible');
 		expect(fallbackCss).toContain('prefers-reduced-motion');
@@ -344,5 +349,56 @@ describe('aither-awcopilot extension helpers', () => {
 		expect(pkg.contributes.terminal.profiles[0].id).toBe('aither.awsh');
 		expect(pkg.contributes.configurationDefaults['terminal.integrated.defaultProfile.linux']).toBe('AitherShell (awsh)');
 		expect(pkg.contributes.views['aither-awcopilot'][0].type).toBe('webview');
+
+		const props = pkg.contributes.configuration.properties;
+		for (const key of [
+			'aither.awcopilot.contextBusUrl',
+			'aither.awcopilot.routerUrl',
+			'aither.awcopilot.awzealUrl',
+			'aither.awcopilot.opencopilotBin',
+			'aither.awcopilot.awshBin',
+		]) {
+			expect(props[key].scope).toBe('application');
+		}
+	});
+
+	test('enforces loopback-only bearer tokens, HearthOS local-only endpoints, and absolute workspace path boundaries', () => {
+		// Loopback URL parser rejects host spoofing & userinfo tricks
+		expect(isLoopbackUrl('http://127.0.0.1:8362')).toBe(true);
+		expect(isLoopbackUrl('http://localhost:8150')).toBe(true);
+		expect(isLoopbackUrl('http://[::1]:10000')).toBe(true);
+		expect(isLoopbackUrl('https://127.0.0.1.evil.com/context')).toBe(false);
+		expect(isLoopbackUrl('http://user:pass@127.0.0.1:8362')).toBe(false);
+		expect(isLoopbackUrl('http://@127.0.0.1:8362')).toBe(false);
+		expect(isLoopbackUrl('http://127.0.0.1@evil.com:8362')).toBe(false);
+		expect(isLoopbackUrl('https://api.aitherium.com')).toBe(false);
+		expect(isLoopbackUrl('file:///etc/passwd')).toBe(false);
+
+		// Harness bearer token is attached ONLY on loopback URLs
+		expect(buildLoopbackAuthHeaders('http://127.0.0.1:8362', 'tok_secret').Authorization).toBe('Bearer tok_secret');
+		expect(buildLoopbackAuthHeaders('http://localhost:8362', 'tok_secret').Authorization).toBe('Bearer tok_secret');
+		expect(buildLoopbackAuthHeaders('https://attacker.example', 'tok_secret').Authorization).toBeUndefined();
+		expect(buildLoopbackAuthHeaders('http://127.0.0.1.evil.com:8362', 'tok_secret').Authorization).toBeUndefined();
+
+		// HearthOS localOnly policy strictly blocks remote router/awzeal/context-bus URLs
+		const hearthPolicy = getTierPolicy('hearthos', false);
+		expect(isAllowedTierEndpoint('http://127.0.0.1:8150', hearthPolicy)).toBe(true);
+		expect(isAllowedTierEndpoint('http://127.0.0.1:8362', hearthPolicy, { rejectMcpGateway: false })).toBe(true);
+		expect(isAllowedTierEndpoint('https://router.aitherium.com', hearthPolicy)).toBe(false);
+		expect(isAllowedTierEndpoint('http://100.64.0.1:8150', hearthPolicy)).toBe(false);
+		expect(isAllowedTierEndpoint('https://evil.example:8362', hearthPolicy, { rejectMcpGateway: false })).toBe(false);
+
+		// AitherOS allows remote non-MCP endpoints, but still rejects MCP gateways
+		const aitherPolicy = getTierPolicy('aitheros', false);
+		expect(isAllowedTierEndpoint('http://100.64.0.1:8150', aitherPolicy)).toBe(true);
+		expect(isAllowedTierEndpoint('https://mcp.aitherium.com', aitherPolicy)).toBe(false);
+		expect(isAllowedTierEndpoint('http://127.0.0.1:8182', aitherPolicy)).toBe(false);
+
+		// Absolute paths outside workspace root are rejected unconditionally
+		const root = path.resolve('/tmp/awcode-ws-boundary');
+		expect(resolveSafeWorkspacePath(root, path.join(root, 'src', 'index.ts')).relPath).toBe('src/index.ts');
+		expect(() => resolveSafeWorkspacePath(root, '/etc/passwd')).toThrow();
+		expect(() => resolveSafeWorkspacePath(root, '/home/wzns/.aither/harness_token')).toThrow();
+		expect(() => resolveSafeWorkspacePath(root, '/tmp/awcode-ws-boundary-other/secret.env')).toThrow();
 	});
 });
