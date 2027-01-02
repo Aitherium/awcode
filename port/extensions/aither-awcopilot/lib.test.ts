@@ -19,6 +19,7 @@ import {
 	isLoopbackUrl,
 	isAllowedTierEndpoint,
 	buildLoopbackAuthHeaders,
+	validateDecisionChoice,
 	isSafeExternalHttpsUrl,
 	resolveSafeWorkspacePath,
 	parseAwcodeUri,
@@ -400,5 +401,14 @@ describe('aither-awcopilot extension helpers', () => {
 		expect(() => resolveSafeWorkspacePath(root, '/etc/passwd')).toThrow();
 		expect(() => resolveSafeWorkspacePath(root, '/home/wzns/.aither/harness_token')).toThrow();
 		expect(() => resolveSafeWorkspacePath(root, '/tmp/awcode-ws-boundary-other/secret.env')).toThrow();
+
+		// Decision choice fails closed (never defaults missing decision to approve)
+		expect(validateDecisionChoice('Approve')).toBe('approve');
+		expect(validateDecisionChoice('reject')).toBe('reject');
+		expect(validateDecisionChoice('defer')).toBe('defer');
+		expect(() => validateDecisionChoice('')).toThrow();
+		expect(() => validateDecisionChoice(undefined)).toThrow();
+		expect(() => validateDecisionChoice(null)).toThrow();
+		expect(() => validateDecisionChoice('sudo-bypass')).toThrow();
 	});
 });

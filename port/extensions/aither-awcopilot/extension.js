@@ -24,6 +24,7 @@ const {
 	isLoopbackUrl,
 	isAllowedTierEndpoint,
 	buildLoopbackAuthHeaders,
+	validateDecisionChoice,
 	isMcpGatewayUrl,
 	isSafeExternalHttpsUrl,
 	resolveSafeWorkspacePath,
@@ -374,11 +375,14 @@ exports.activate = context => {
 		const callers = sym ? await queryCodeGraph(sym, cwd, 'callers') : [];
 		tierInfo = resolveOsTier();
 
+		const repoName = path.basename(cwd);
 		return {
 			workspaceRoot: cwd,
-			repo: path.basename(cwd),
+			workspaceName: repoName,
+			repo: repoName,
 			branch: git.branch,
 			activeFile,
+			filePath: activeFile,
 			language,
 			content,
 			selection,
@@ -424,9 +428,11 @@ exports.activate = context => {
 		const edit = new vscode.WorkspaceEdit();
 		const touched = [];
 		for (const item of entries) {
-			const { absPath, relPath } = resolveSafeWorkspacePath(cwd, item.file);
+			const fileRef = item.file || item.path;
+			const nextContent = item.newContent !== undefined ? item.newContent : item.content;
+			const { absPath, relPath } = resolveSafeWorkspacePath(cwd, fileRef);
 			const uri = vscode.Uri.file(absPath);
-			if (typeof item.newContent === 'string') {
+			if (typeof nextContent === 'string') {
 				let doc = null;
 				try { doc = await vscode.workspace.openTextDocument(uri); } catch { doc = null; }
 				if (doc) {
@@ -434,10 +440,10 @@ exports.activate = context => {
 						new vscode.Position(0, 0),
 						doc.lineAt(Math.max(0, doc.lineCount - 1)).range.end,
 					);
-					edit.replace(uri, fullRange, item.newContent);
+					edit.replace(uri, fullRange, nextContent);
 				} else {
 					edit.createFile(uri, { ignoreIfExists: true });
-					edit.insert(uri, new vscode.Position(0, 0), item.newContent);
+					edit.insert(uri, new vscode.Position(0, 0), nextContent);
 				}
 				touched.push(relPath);
 			} else if (Array.isArray(item.edits)) {
@@ -515,6 +521,7 @@ exports.activate = context => {
 	async function answerDecision(id, decision, note = '') {
 		const cleanId = String(id || '').trim();
 		if (!cleanId || /[/\\.]/.test(cleanId)) throw new Error('invalid decision card id');
+		const cleanDecision = validateDecisionChoice(decision);
 		const base = String(getConfig().get('contextBusUrl', DEFAULT_CONTEXT_BUS_URL) || DEFAULT_CONTEXT_BUS_URL).trim().replace(/\/$/, '');
 		if (!isAllowedTierEndpoint(base, tierInfo.policy, { rejectMcpGateway: false })) {
 			throw new Error('Blocked decision endpoint by URL or local-only tier policy');
@@ -524,7 +531,7 @@ exports.activate = context => {
 		const res = await fetch(`${base}/decisions/${encodeURIComponent(cleanId)}/answer`, {
 			method: 'POST',
 			headers,
-			body: JSON.stringify({ decision: String(decision || 'approve'), note: String(note || '') }),
+			body: JSON.stringify({ decision: cleanDecision, note: String(note || '') }),
 			signal: AbortSignal.timeout(4000),
 		});
 		if (!res.ok) throw new Error(`decisions HTTP ${res.status}`);
@@ -562,26 +569,32 @@ exports.activate = context => {
 				osTier: tierInfo.tier,
 				tierPolicy: tierInfo.policy,
 				workspaceRoot: ctx.workspaceRoot,
+				workspaceName: ctx.workspaceName,
 				repo: ctx.repo,
 				branch: ctx.branch,
 				activeFile: ctx.activeFile,
+				filePath: ctx.filePath,
 			};
 		},
 		'workspace.getContext': async () => collectWorkspaceContext(),
-		'workspace.openFile': async p => openFileAt(p.file, p.line || 1, p.column || p.col || 1),
-		'workspace.previewDiff': async p => previewDiffForFile(p.file, p.newContent, p.title),
+		'workspace.openFile': async p => openFileAt(p.file || p.path, p.line || 1, p.column || p.col || 1),
+		'workspace.previewDiff': async p => previewDiffForFile(p.file || p.path, p.newContent !== undefined ? p.newContent : p.content, p.title),
 		'workspace.applyEdit': async p => {
-			if (p.previewFirst && p.file && typeof p.newContent === 'string') {
-				await previewDiffForFile(p.file, p.newContent, p.title);
+			const fileRef = p.file || p.path;
+			const nextContent = p.newContent !== undefined ? p.newContent : p.content;
+			if (p.previewFirst && fileRef && typeof nextContent === 'string') {
+				await previewDiffForFile(fileRef, nextContent, p.title);
 			}
-			const list = Array.isArray(p.files) ? p.files : [{ file: p.file, newContent: p.newContent, edits: p.edits }];
+			const list = Array.isArray(p.files) ? p.files : [{ file: fileRef, newContent: nextContent, edits: p.edits }];
 			return applyWorkspaceEdits(list);
 		},
 		'workspace.applyMultiFilePatch': async p => {
 			const list = Array.isArray(p.files) ? p.files : [];
 			if (!list.length) throw new Error('files array required');
-			if (p.previewFirst && list[0]?.file && typeof list[0]?.newContent === 'string') {
-				await previewDiffForFile(list[0].file, list[0].newContent, p.title);
+			const firstFile = list[0]?.file || list[0]?.path;
+			const firstContent = list[0]?.newContent !== undefined ? list[0].newContent : list[0]?.content;
+			if (p.previewFirst && firstFile && typeof firstContent === 'string') {
+				await previewDiffForFile(firstFile, firstContent, p.title);
 			}
 			return applyWorkspaceEdits(list);
 		},
@@ -651,8 +664,9 @@ exports.activate = context => {
 		'opencopilot.guard': async p => {
 			const cwd = activeWorkspaceRoot();
 			const editor = vscode.window.activeTextEditor;
-			const filePath = p.file
-				? resolveSafeWorkspacePath(cwd, p.file).absPath
+			const fileArg = p.file || p.path;
+			const filePath = fileArg
+				? resolveSafeWorkspacePath(cwd, fileArg).absPath
 				: (editor ? editor.document.uri.fsPath : '');
 			const res = await runOpencopilotGuard({ filePath, content: p.content ?? null, diff: p.diff ?? null, cwd });
 			await applyGuardDiagnostics(filePath, res.findings);
@@ -661,7 +675,7 @@ exports.activate = context => {
 		},
 		'decisions.list': async () => fetchDecisions(),
 		'decisions.answer': async p => {
-			const r = await answerDecision(p.id, p.decision, p.note);
+			const r = await answerDecision(p.id, p.decision !== undefined ? p.decision : p.choice, p.note);
 			const updated = await fetchDecisions();
 			postToWebview('decisions.updated', updated);
 			return r;
@@ -689,11 +703,12 @@ exports.activate = context => {
 			if (p.items && typeof p.items === 'object') {
 				for (const [k, v] of Object.entries(p.items)) {
 					await context.globalState.update(`awcopilot.${k}`, v);
+					postToWebview('storage.changed', { key: k, value: v, items: { [k]: v } });
 				}
 			} else if (p.key) {
 				await context.globalState.update(`awcopilot.${p.key}`, p.value);
+				postToWebview('storage.changed', { key: p.key, value: p.value, items: { [p.key]: p.value } });
 			}
-			postToWebview('storage.changed', p);
 			return { ok: true };
 		},
 		'storage.remove': async p => {

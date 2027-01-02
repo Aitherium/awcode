@@ -778,6 +778,19 @@ function buildLoopbackAuthHeaders(url, token, baseHeaders = {}) {
 	return headers;
 }
 
+const ALLOWED_DECISIONS = new Set([
+	'approve', 'reject', 'deny', 'defer', 'cancel',
+	'allow', 'block', 'skip', 'dismiss', 'yes', 'no', 'modify',
+]);
+
+function validateDecisionChoice(raw) {
+	const clean = String(raw ?? '').trim().toLowerCase();
+	if (!clean || !ALLOWED_DECISIONS.has(clean)) {
+		throw new Error(`Invalid or missing decision choice: ${String(raw ?? '')}`);
+	}
+	return clean;
+}
+
 function isMcpGatewayUrl(raw) {
 	try {
 		const u = new URL(String(raw || '').trim());
@@ -1190,6 +1203,7 @@ module.exports = {
 	isLoopbackUrl,
 	isAllowedTierEndpoint,
 	buildLoopbackAuthHeaders,
+	validateDecisionChoice,
 	isMcpGatewayUrl,
 	isSafeExternalHttpsUrl,
 	resolveSafeWorkspacePath,
